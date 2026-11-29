@@ -1171,6 +1171,8 @@ namespace Trash
                         dfa_state_to_nfas.Add(dfa_name, closure);
                         DFA.AddVertex(dfa_name);
                         DFA.AddStart(dfa_name);
+                        if (closure.Any(q => NFA.EndVertices.Contains(q)))
+                            DFA.AddEnd(dfa_name);
                         stack.Push(dfa_name);
                     }
                 }
@@ -1207,6 +1209,8 @@ namespace Trash
                         nfas_to_dfa_state.Add(v, new_dfa_state);
                         dfa_state_to_nfas.Add(new_dfa_state, v);
                         DFA.AddVertex(new_dfa_state);
+                        if (v.Any(q => NFA.EndVertices.Contains(q)))
+                            DFA.AddEnd(new_dfa_state);
                         stack.Push(new_dfa_state);
                     }
                     if (!(DFA.Edges.Where(prev =>

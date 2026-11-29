@@ -283,126 +283,82 @@ namespace Trash
 
         public Dictionary<IToken, int> token_count = new Dictionary<IToken, int>();
 
-        private HashSet<string> visited;
-        private List<SymbolEdge<string>> ParseRecurse(Model model, Digraph<string, SymbolEdge<string>> nfa, IEnumerable<IParseTree> input, SymbolEdge<string> edge)
+        private static bool SymbolMatches(Model model, IParseTree c, ITerminalNode ll)
         {
-            input = input.ToList();
-            IParseTree c = input.FirstOrDefault();
-            if (c == null)
+            if (c is ParserRuleContext cc)
             {
-                return new List<SymbolEdge<string>>();
+                var symbol = model._parser.RuleNames[cc.RuleIndex];
+                return symbol == ll.GetText();
             }
-            if (visited.Contains(edge.To))
-                return null;
-            foreach (var t in nfa.Edges.Where(e => e.From == edge.To))
+            else if (c is TerminalNodeImpl c2)
             {
-                var ll = t._symbol;
-                IEnumerable<IParseTree> rest = null;
-                if (ll == null)
-                {
-                    rest = input;
-                }
-                else
-                {
-                    if (c is ParserRuleContext cc)
-                    {
-                        var symbol = model._parser.RuleNames[cc.RuleIndex];
-                        if (symbol != ll.GetText())
-                            continue;
-                    }
-                    else if (c is TerminalNodeImpl c2)
-                    {
-                        var ty = c2.Symbol.Type;
-                        var dic = model._lexer.Vocabulary;
-                        var s1 = dic.GetLiteralName(ty);
-                        var s2 = dic.GetSymbolicName(ty);
-                        var s3 = dic.GetDisplayName(ty);
-                        if (!(ll.GetText() == s1 || ll.GetText() == s2 || ll.GetText() == s3))
-                            continue;
-                    }
-                    rest = input.Skip(1);
-                }
-                var parse = ParseRecurse(model, nfa, rest, t);
-                if (parse != null)
-                {
-                    var new_parse = new List<SymbolEdge<string>>() { t };
-                    foreach (var p in parse) new_parse.Add(p);
-                    return new_parse;
-                }
+                var ty = c2.Symbol.Type;
+                var dic = model._lexer.Vocabulary;
+                var s1 = dic.GetLiteralName(ty);
+                var s2 = dic.GetSymbolicName(ty);
+                var s3 = dic.GetDisplayName(ty);
+                return ll.GetText() == s1 || ll.GetText() == s2 || ll.GetText() == s3;
             }
-            return null;
+            return true;
         }
 
+        // Find a path through the rule's automaton that consumes all of the
+        // node's children and ends in an accepting state. A path that merely
+        // exhausts the children is not enough: e.g., for "INT | INT? '*' INT?"
+        // the child sequence "INT" must be credited to the first alternative,
+        // not to the leading "INT?" of the second. If no accepting path exists
+        // (e.g., a tree repaired by error recovery), fall back to the first
+        // path that consumes all children so the node still contributes.
         private List<SymbolEdge<string>> ParseUsingStack(Model model, Digraph<string, SymbolEdge<string>> nfa, IEnumerable<IParseTree> input)
         {
+            var children = input.ToList();
+            var n = children.Count;
+            var accepting = new HashSet<string>(nfa.EndVertices);
+            var visited = new HashSet<(string, int)>();
+            List<SymbolEdge<string>> fallback = null;
             foreach (string ss in nfa.StartVertices)
             {
-                var stack = new Stack<Tuple<string, IEnumerable<IParseTree>, List<SymbolEdge<string>>>>();
-                stack.Push(new Tuple<string, IEnumerable<IParseTree>, List<SymbolEdge<string>>>(ss, input, new List<SymbolEdge<string>>()));
+                var stack = new Stack<(string state, int pos, List<SymbolEdge<string>> path)>();
+                stack.Push((ss, 0, new List<SymbolEdge<string>>()));
                 while (stack.Count > 0)
                 {
-                    var current = stack.Pop();
-                    var currentState = current.Item1;
-                    var currentInput = current.Item2;
-                    var up_to_now_pat = current.Item3;
-                    IParseTree c = currentInput.FirstOrDefault();
-                    if (c == null)
+                    var (state, pos, path) = stack.Pop();
+                    if (!visited.Add((state, pos)))
+                        continue;
+                    if (pos == n)
                     {
-                        return new List<SymbolEdge<string>>();
+                        if (accepting.Contains(state))
+                            return path;
+                        if (fallback == null)
+                            fallback = path;
+                        continue;
                     }
 
-                    foreach (var t in nfa.Edges.Where(e => e.From == currentState))
+                    var c = children[pos];
+                    var next = new List<(string, int, List<SymbolEdge<string>>)>();
+                    foreach (var t in nfa.Edges.Where(e => e.From == state))
                     {
                         var ll = t._symbol;
-                        IEnumerable<IParseTree> rest = null;
-                        if (ll == null)
+                        int new_pos = pos;
+                        if (ll != null)
                         {
-                            rest = currentInput;
+                            if (!SymbolMatches(model, c, ll))
+                                continue;
+                            new_pos = pos + 1;
                         }
-                        else
-                        {
-                            if (c is ParserRuleContext cc)
-                            {
-                                var symbol = model._parser.RuleNames[cc.RuleIndex];
-                                if (symbol != ll.GetText())
-                                    continue;
-                            }
-                            else if (c is TerminalNodeImpl c2)
-                            {
-                                var ty = c2.Symbol.Type;
-                                var dic = model._lexer.Vocabulary;
-                                var s1 = dic.GetLiteralName(ty);
-                                var s2 = dic.GetSymbolicName(ty);
-                                var s3 = dic.GetDisplayName(ty);
-                                if (!(ll.GetText() == s1 || ll.GetText() == s2 || ll.GetText() == s3))
-                                    continue;
-                            }
-
-                            rest = currentInput.Skip(1);
-                        }
-
-                        var new_list = up_to_now_pat.ToList();
-                        new_list.Add(t);
-                        var newTuple = new Tuple<string, IEnumerable<IParseTree>, List<SymbolEdge<string>>>(
-                            t.To,
-                            rest,
-                            new_list
-                        );
-                        stack.Push(newTuple);
-
-                        if (rest.All(x => x == null))
-                        {
-                            return new_list;
-                        }
+                        var new_path = new List<SymbolEdge<string>>(path) { t };
+                        next.Add((t.To, new_pos, new_path));
                     }
+                    // Push in reverse so edges are explored in enumeration order.
+                    for (int i = next.Count - 1; i >= 0; i--)
+                        stack.Push(next[i]);
                 }
             }
-            return null;
+            return fallback;
         }
 
         private void ParseRHS(Model model, ParserRuleContext x)
         {
-            visited = new HashSet<string>();
             var rule = model.Rules[x.RuleIndex];
             Digraph<string, SymbolEdge<string>> nfa = rule.rhs;
             IEnumerable<IParseTree> input = x.children != null ? x.children : new List<IParseTree>();
