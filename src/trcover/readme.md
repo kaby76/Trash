@@ -24,7 +24,7 @@ a grammar.
 
 ## Current version
 
-Release 5.2.0.
+Release 5.3.0.
 
 ## License
 
