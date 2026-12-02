@@ -4,8 +4,8 @@
 
 ## Introduction
 
-Trash is a command-line toolkit for generating parsers and working with
-grammars, input files, and parse trees. Its commands form a monadic pipeline:
+Trash is a command-line toolkit for generating parser applications
+and working with grammars, input files, and parse trees. Its commands form a monadic pipeline:
 one command produces a PAX/tar bundle, the next consumes it and returns a new
 bundle, and the shell's `|` operator composes the steps. The bundle carries
 parse trees, source files, interpreter tables, and diagnostics through the
