@@ -119,6 +119,11 @@ directories in `**/`. Thus `src/**/*.java` matches both `src/Foo.java` and
 `src/pkg/Foo.java`. `--bundle-glob` cannot be combined with `-i`, `-x`,
 `--xf`, or positional input files. With `--allstar`, specify `-L` because
 stdin now contains sources rather than an interpreter-table bundle.
+If the archive includes a top-level directory such as `jdk-jdk-27-ga/`,
+match that directory too: `jdk-jdk-27-ga/src/**/*.java`, or use
+`**/src/**/*.java`. Use `--no-output` when only parse results and timings
+are needed; it suppresses the output bundle. PAX global metadata in the
+input archive is retained when a bundle is produced.
 
 For example, after downloading the [OpenJDK 21 GA source ZIP](https://github.com/openjdk/jdk/archive/refs/tags/jdk-21-ga.zip),
 convert it to PAX/tar and parse just Java sources with the interpreter tables
