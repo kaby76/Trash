@@ -116,7 +116,7 @@ func parse(src, name string, row int) {
         if err := os.MkdirAll(filepath.Dir(out), 0755); err != nil { fatal(err.Error()) }
     }
     start := time.Now()
-    tokens := <grammar_name>Lex(src)
+    tokens := <galop_lexer_name>Lex(src)
     result, parseErr := Parse<galop_start_symbol>(tokens)
     seconds := time.Since(start).Seconds()
     count := int64(len(tokens.Tokens) + len(tokens.Hidden))

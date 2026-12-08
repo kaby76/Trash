@@ -1982,6 +1982,10 @@ namespace Trash
             t.Add("go_parser_name", test.fully_qualified_go_parser_name);
             t.Add("grammar_file", test.tool_grammar_files.First());
             t.Add("grammar_name", test.grammar_name);
+            // Galop exports a combined grammar's lexer under the grammar name,
+            // while a split grammar uses the actual lexer grammar name.
+            t.Add("galop_lexer_name", Cap(test.tool_grammar_files.Count == 1
+                ? test.grammar_name : test.fully_qualified_lexer_name));
             t.Add("has_name_space", test.package != null && test.package != "");
             t.Add("is_combined_grammar", test.tool_grammar_files.Count() == 1);
             t.Add("lexer_grammar_file", re.Replace(test.lexer_grammar_file_name, ""));

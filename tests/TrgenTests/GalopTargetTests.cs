@@ -6,15 +6,24 @@ namespace TrgenTests;
 public class GalopTargetTests
 {
     [Theory]
-    [InlineData("Galop")]
-    [InlineData("*")]
-    public async Task GeneratesNativeGalopDriverWithGoStyleOptions(string targets)
+    [InlineData("Galop", false)]
+    [InlineData("*", false)]
+    [InlineData("Galop", true)]
+    public async Task GeneratesNativeGalopDriverWithGoStyleOptions(string targets, bool splitGrammar)
     {
         var directory = Directory.CreateTempSubdirectory("trgen-galop-").FullName;
         try
         {
-            File.WriteAllText(Path.Combine(directory, "Expr.g4"),
-                "grammar Expr; start: ID EOF; ID: [a-z]+; WS: [ \\t\\r\\n]+ -> skip;");
+            if (splitGrammar)
+            {
+                File.WriteAllText(Path.Combine(directory, "ExprLexer.g4"),
+                    "lexer grammar ExprLexer; ID: [a-z]+; WS: [ \\t\\r\\n]+ -> skip;");
+                File.WriteAllText(Path.Combine(directory, "ExprParser.g4"),
+                    "parser grammar ExprParser; options { tokenVocab=ExprLexer; } start: ID EOF;");
+            }
+            else
+                File.WriteAllText(Path.Combine(directory, "Expr.g4"),
+                    "grammar Expr; start: ID EOF; ID: [a-z]+; WS: [ \\t\\r\\n]+ -> skip;");
             File.WriteAllText(Path.Combine(directory, "desc.xml"),
                 $"<desc><targets>{targets}</targets><entry-point>start</entry-point></desc>");
 
@@ -37,10 +46,12 @@ public class GalopTargetTests
             _ = await output;
 
             var generated = Path.Combine(directory, "Generated-Galop");
-            Assert.True(File.Exists(Path.Combine(generated, "Expr.g4")));
+            Assert.True(File.Exists(Path.Combine(generated,
+                splitGrammar ? "ExprLexer.g4" : "Expr.g4")));
             var driver = File.ReadAllText(Path.Combine(generated, "Test.go"));
-            Assert.Contains("ExprLex(src)", driver);
+            Assert.Contains(splitGrammar ? "ExprLexerLex(src)" : "ExprLex(src)", driver);
             Assert.Contains("ParseStart_(tokens)", driver);
+            Assert.Contains("go 1.27", File.ReadAllText(Path.Combine(generated, "go.mod")));
             Assert.Contains("case \"-x\"", driver);
             Assert.Contains("case \"--per-file\"", driver);
             Assert.Contains("case \"--perf\"", driver);
