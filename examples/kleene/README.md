@@ -8,7 +8,7 @@ equivalent EBNF using the Kleene star operator, without modifying `trkleene`.
 `Kleene.g4` contains two recursive rules:
 
 ```antlr
-a : a ';' e | e ;   (directly left-recursive)
+a : a ';' c d e | e ;   (directly left-recursive)
 b : e ';' b | e ;   (directly right-recursive)
 ```
 
@@ -36,7 +36,7 @@ each alternative, then rewrites `b : PREFIX b | BASE` as
 ## Expected output
 
 ```antlr
-a : ( e ) ( ';' e )* ;
+a : ( e ) ( ';' c d e )* ;
 b : ( e ';' )* ( e ) ;
 ```
 
@@ -46,12 +46,13 @@ b : ( e ';' )* ( e ) ;
 bash run-example.sh
 ```
 
+This writes `Kleene-out.g4` with both rewrites applied.
+
 Or step by step:
 
 ```sh
 dotnet trash parse Kleene.g4 \
-  | dotnet trash xquery kleene-lr.xq \
-  | dotnet trash xquery kleene-rr.xq \
-  | dotnet trash print \
-  | dotnet trash sponge -o Kleene-out.g4
+  | dotnet trash xquery -q kleene-lr.xq \
+  | dotnet trash xquery -q kleene-rr.xq \
+  | dotnet trash text --text > Kleene-out.g4
 ```
