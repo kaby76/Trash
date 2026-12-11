@@ -15,8 +15,8 @@
 #include "EncodingInputStream.h"
 #include "BundleInput.h"
 #ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
+#include \<fcntl.h>
+#include \<io.h>
 #endif
 
 std::string formatDuration(uint64_t duration) {
@@ -295,7 +295,7 @@ int TryParse(std::vector\<std::string>& args)
             _setmode(_fileno(stdin), _O_BINARY);
 #endif
             ReadBundle(std::cin, bundle_glob, bundle_stop_after, [](const std::string& name, const std::string& body) {
-                int row = static_cast<int>(inputs.size());
+                int row = static_cast\<int>(inputs.size());
                 inputs.push_back(name);
                 try {
                     antlr4::ANTLRInputStream source(body);

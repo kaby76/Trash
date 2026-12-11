@@ -13,6 +13,7 @@ final class BundleInput {
         Pattern matcher = Pattern.compile(globRegex(glob.replace('\\', '/')));
         stopAfter = stopAfter == null ? null : stopAfter.replace('\\', '/');
         InputStream input = System.in;
+        byte[] skipBuffer = new byte[8192];
         String pendingPath = null;
         while (true) {
             byte[] header = input.readNBytes(512);
@@ -29,7 +30,7 @@ final class BundleInput {
             if (kind == 'x') {
                 pendingPath = paxPath(readBody(input, size));
             } else if (kind == 'g') {
-                skipBody(input, size);
+                skipBody(input, size, skipBuffer);
             } else if (kind == '0' || kind == 0) {
                 if (pendingPath != null) name = pendingPath;
                 pendingPath = null;
@@ -37,13 +38,13 @@ final class BundleInput {
                 if (matcher.matcher(name).matches()) {
                     parse.accept(name, new String(readBody(input, size), StandardCharsets.UTF_8));
                     if (name.equals(stopAfter)) return;
-                } else skipBody(input, size);
+                } else skipBody(input, size, skipBuffer);
             } else {
                 pendingPath = null;
-                skipBody(input, size);
+                skipBody(input, size, skipBuffer);
             }
             long padding = (512 - (size % 512)) % 512;
-            input.skipNBytes(padding);
+            skipBody(input, padding, skipBuffer);
         }
     }
 
@@ -54,7 +55,13 @@ final class BundleInput {
         return data;
     }
 
-    private static void skipBody(InputStream input, long size) throws IOException { input.skipNBytes(size); }
+    private static void skipBody(InputStream input, long size, byte[] buffer) throws IOException {
+        while (size > 0) {
+            int count = input.read(buffer, 0, (int) Math.min(size, buffer.length));
+            if (count < 0) throw new IOException("truncated tar archive");
+            size -= count;
+        }
+    }
 
     private static String field(byte[] data, int start, int length) {
         int end = start;
