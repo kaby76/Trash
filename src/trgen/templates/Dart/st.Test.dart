@@ -8,6 +8,7 @@ import 'MyErrorListener.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'BinaryCharStream.dart';
+import 'BundleInput.dart';
 
 // Wrapper to fix InputStream.sourceName always returning '\<unknown>'
 class NamedCharStream extends CharStream {
@@ -56,6 +57,7 @@ var show_tokens = false;
 var show_trace = false;
 var inputs = List\<String>.empty(growable: true);
 var is_fns = List\<bool>.empty(growable: true);
+String? bundle_glob;
 var file_encoding = "<file_encoding>";
 var binary = <binary>;
 var error_code = 0;
@@ -71,6 +73,7 @@ var first_file_tokens = 0;
 var first_file_parse_seconds = 0.0;
 
 void main(List\<String> args) async {
+    if (args.contains('-x') && args.contains('--bundle-glob')) throw ArgumentError('--bundle-glob cannot be combined with -x');
     // Set command-line args before anything else.
     args_holder.commandLineArgs = args;
     for (int i = 0; i \< args.length; ++i)
@@ -131,6 +134,11 @@ void main(List\<String> args) async {
         {
             per_file = true;
         }
+        else if (args[i] == "--bundle-glob")
+        {
+            if (++i >= args.length) throw ArgumentError('--bundle-glob requires a pattern');
+            bundle_glob = args[i];
+        }
         else if (args[i] == "--sll")
         {
             sll = true;
@@ -149,7 +157,8 @@ void main(List\<String> args) async {
             is_fns.add(true);
         }
     }
-    if (inputs.length == 0)
+    if (bundle_glob != null && inputs.isNotEmpty) throw ArgumentError('--bundle-glob cannot be combined with file names or -input');
+    if (inputs.length == 0 && bundle_glob == null)
     {
         await ParseStdin();
     }
@@ -157,12 +166,19 @@ void main(List\<String> args) async {
     {
         Stopwatch s = new Stopwatch();
         s.start();
-        for (int f = 0; f \< inputs.length; ++f)
-        {
-            if (is_fns[f])
-                await ParseFilename(inputs[f], f);
-            else
-                await ParseString(inputs[f], f);
+        if (bundle_glob != null) {
+            await readBundle(bundle_glob!, (name, body) async {
+                final row = inputs.length;
+                inputs.add(name);
+                final source = await InputStream.fromString(body);
+                await DoParse(NamedCharStream(source, name), name, row);
+            });
+        } else {
+            for (int f = 0; f \< inputs.length; ++f)
+            {
+                if (is_fns[f]) await ParseFilename(inputs[f], f);
+                else await ParseString(inputs[f], f);
+            }
         }
         s.stop();
         var et = s.elapsedMilliseconds / 1000.0;

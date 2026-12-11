@@ -10,6 +10,7 @@ import (
     "time"
     "strconv"
     "bufio"
+    "slices"
     "github.com/antlr4-go/antlr/v4"
     "example.com/Test/<package_name>"
 )
@@ -66,6 +67,7 @@ var show_tokens = false
 var show_trace = false
 var string_instance = 0
 var prefix = ""
+var bundle_glob = ""
 var quiet = false
 var perf = false
 var per_file = false
@@ -98,6 +100,7 @@ func main() {
             output_dir = os.Args[i]
             tee = true
         } else if os.Args[i] == "-x" {
+            if slices.Contains(os.Args, "--bundle-glob") { panic("--bundle-glob cannot be combined with -x") }
             scanner := bufio.NewScanner(os.Stdin)
             for scanner.Scan() {
                 line := scanner.Text()
@@ -110,6 +113,10 @@ func main() {
             perf = true
         } else if os.Args[i] == "--per-file" {
             per_file = true
+        } else if os.Args[i] == "--bundle-glob" {
+            i++
+            if i >= len(os.Args) { panic("--bundle-glob requires a pattern") }
+            bundle_glob = os.Args[i]
         } else if os.Args[i] == "--sll" {
             sll = true
         } else if os.Args[i] == "-trace" {
@@ -121,11 +128,19 @@ func main() {
             is_fns = append(is_fns, true)
         }
     }
-    if len(inputs) == 0 {
+    if len(inputs) == 0 && bundle_glob == "" {
         ParseStdin()
     } else {
         start := time.Now()
-        for i := 0; i \< len(inputs); i = i + 1 {
+        if bundle_glob != "" {
+            if len(inputs) != 0 { panic("--bundle-glob cannot be combined with file names or -input") }
+            err := ReadBundle(bundle_glob, func(name, text string) {
+                row := len(inputs)
+                inputs = append(inputs, name)
+                DoParse(antlr.NewInputStream(text), name, row)
+            })
+            if err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(2) }
+        } else for i := 0; i \< len(inputs); i = i + 1 {
             if is_fns[i] {
                 ParseFilename(inputs[i], i)
             } else {

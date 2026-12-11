@@ -1632,8 +1632,27 @@ namespace Trash
                                     );
                             to = FixedName(f, config, test);
                         }
-                        var content = ReadAllTextShared(from);
-                        InstantiateTemplateFile(config, test, from, to, content);
+                        // Grammar source directories may contain archives, images, and
+                        // other binary files. Only StringTemplate inputs and shell
+                        // scripts need text processing; copy everything else as bytes.
+                        var sourceName = Path.GetFileName(from);
+                        var isTemplate = sourceName.StartsWith("stg-", StringComparison.Ordinal)
+                            || sourceName.StartsWith("stg.", StringComparison.Ordinal)
+                            || sourceName.EndsWith(".stg", StringComparison.Ordinal)
+                            || sourceName.StartsWith("st-", StringComparison.Ordinal)
+                            || sourceName.StartsWith("st.", StringComparison.Ordinal)
+                            || sourceName.EndsWith(".st", StringComparison.Ordinal);
+                        if (isTemplate || to.EndsWith(".sh", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var content = ReadAllTextShared(from);
+                            InstantiateTemplateFile(config, test, from, to, content);
+                        }
+                        else
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                            System.Console.Error.WriteLine("Copying source file from " + from + " to " + to);
+                            File.Copy(from, to, overwrite: true);
+                        }
                     }
                 }
             }

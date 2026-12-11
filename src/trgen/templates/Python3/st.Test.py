@@ -2,6 +2,7 @@
 
 import os
 import sys
+from BundleInput import read_bundle
 from antlr4 import *
 from antlr4.atn.PredictionMode import PredictionMode
 from antlr4.error.ErrorListener import ErrorListener
@@ -70,6 +71,7 @@ def main(argv):
 
     inputs = []
     is_fns = []
+    bundle_glob = None
     prefix = ""
     i = 1
     while i \< len(argv):
@@ -95,6 +97,8 @@ def main(argv):
             output_dir = argv[i]
             tee = True
         elif arg == "-x":
+            if '--bundle-glob' in argv:
+                raise ValueError('--bundle-glob cannot be combined with -x')
             while f := sys.stdin.readline():
                 f = f.strip()
                 inputs.append(f)
@@ -105,6 +109,11 @@ def main(argv):
             perf = True
         elif arg == "--per-file":
             per_file = True
+        elif arg == "--bundle-glob":
+            i += 1
+            if i >= len(argv):
+                raise ValueError('--bundle-glob requires a pattern')
+            bundle_glob = argv[i]
         elif arg == "--sll":
             sll = True
         elif arg == "-trace":
@@ -116,15 +125,23 @@ def main(argv):
             inputs.append(argv[i])
             is_fns.append(True)
         i = i + 1
-    if len(inputs) == 0:
+    if bundle_glob is not None and inputs:
+        raise ValueError('--bundle-glob cannot be combined with file names or -input')
+    if len(inputs) == 0 and bundle_glob is None:
         ParseStdin()
     else:
         start_time = datetime.now()
-        for f in range(0, len(inputs)):
-            if is_fns[f]:
-                ParseFilename(inputs[f], f)
-            else:
-                ParseString(inputs[f], f)
+        if bundle_glob is not None:
+            for name, body in read_bundle(bundle_glob, encoding or 'utf-8'):
+                row = len(inputs)
+                inputs.append(name)
+                DoParse(InputStream(body), name, row)
+        else:
+            for f in range(0, len(inputs)):
+                if is_fns[f]:
+                    ParseFilename(inputs[f], f)
+                else:
+                    ParseString(inputs[f], f)
         end_time = datetime.now()
         diff = end_time - start_time
         diff_time = diff.total_seconds()

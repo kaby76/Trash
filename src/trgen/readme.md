@@ -80,6 +80,19 @@ simplify and eliminate bugs created when adding new grammars.
 
 ## Output measurements
 
+Generated native drivers accept `--bundle-glob 'src/**/*.java'` to read a
+PAX/tar bundle from standard input and parse each matching regular member.
+`*` and `?` match within a path component; `**` spans directories. A `**/`
+prefix also matches zero directories. Member names appear in per-file output.
+The archive is input only: the driver does not extract or write a bundle.
+Use `--bundle-glob` by itself instead of file arguments, `-input`, or `-x`.
+
+For example:
+
+```sh
+cat sources.tar | ./Test --bundle-glob 'src/**/*.java' --per-file
+```
+
 The generated driver writes only total elapsed time (`TT`) to stderr by default.
 Use `--perf` for the complete aggregate summary and `--per-file` for one
 performance line per input file. The options are independent and may be combined.

@@ -7,6 +7,7 @@ import (
     "fmt"
     "io"
     "os"
+    "slices"
     "path/filepath"
     "strconv"
     "strings"
@@ -16,7 +17,7 @@ import (
 var inputs []string
 var filenames []bool
 var quiet, tee, treeOutput, tokenOutput, perf, perFile bool
-var prefix, outputDir string
+var prefix, outputDir, bundleGlob string
 var totalTokens int64
 var totalSeconds float64
 var firstTokens int64
@@ -24,6 +25,9 @@ var firstSeconds float64
 var failures int
 
 func main() {
+    if slices.Contains(os.Args, "-x") && slices.Contains(os.Args, "--bundle-glob") {
+        fatal("--bundle-glob cannot be combined with -x")
+    }
     for i := 1; i \< len(os.Args); i++ {
         arg := os.Args[i]
         switch arg {
@@ -33,6 +37,10 @@ func main() {
         case "-q", "--no-output": quiet = true
         case "--perf": perf = true
         case "--per-file": perFile = true
+        case "--bundle-glob":
+            i++
+            if i >= len(os.Args) { fatal("missing value for --bundle-glob") }
+            bundleGlob = os.Args[i]
         case "-trace": // Galop does not expose an execution trace.
         case "-prefix", "-input", "-o":
             i++
@@ -44,6 +52,7 @@ func main() {
             case "-o": outputDir = value; tee = true
             }
         case "-x":
+            if bundleGlob != "" { fatal("--bundle-glob cannot be combined with -x") }
             reader := bufio.NewReader(os.Stdin)
             for {
                 line, err := reader.ReadString('\n')
@@ -58,19 +67,29 @@ func main() {
             inputs = append(inputs, arg); filenames = append(filenames, true)
         }
     }
-    if len(inputs) == 0 {
+    if bundleGlob != "" && len(inputs) != 0 { fatal("--bundle-glob cannot be combined with file names, -input, or -x") }
+    if len(inputs) == 0 && bundleGlob == "" {
         src, err := io.ReadAll(os.Stdin)
         if err != nil { fatal(err.Error()) }
         parse(string(src), "stdin", 0)
     } else {
         start := time.Now()
-        for i, input := range inputs {
-            if filenames[i] {
-                src, err := os.ReadFile(input)
-                if err != nil { reportFileError(input, i, err); continue }
-                parse(string(src), input, i)
-            } else {
-                parse(input, "string" + strconv.Itoa(i), i)
+        if bundleGlob != "" {
+            err := ReadBundle(bundleGlob, func(name, text string) {
+                row := len(inputs)
+                inputs = append(inputs, name)
+                parse(text, name, row)
+            })
+            if err != nil { fatal(err.Error()) }
+        } else {
+            for i, input := range inputs {
+                if filenames[i] {
+                    src, err := os.ReadFile(input)
+                    if err != nil { reportFileError(input, i, err); continue }
+                    parse(string(src), input, i)
+                } else {
+                    parse(input, "string" + strconv.Itoa(i), i)
+                }
             }
         }
         if !quiet {
