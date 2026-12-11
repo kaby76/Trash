@@ -12,9 +12,10 @@ import (
 
 // ReadBundle parses regular PAX/tar members matching the same glob syntax as trparse.
 // It never writes or extracts the archive.
-func ReadBundle(pattern string, parse func(name, text string)) error {
+func ReadBundle(pattern, stopAfter string, parse func(name, text string)) error {
     if strings.TrimSpace(pattern) == "" { return fmt.Errorf("--bundle-glob requires a nonempty pattern") }
     pattern = strings.ReplaceAll(pattern, "\\", "/")
+    stopAfter = strings.ReplaceAll(stopAfter, "\\", "/")
     var expression strings.Builder
     expression.WriteByte('^')
     for i := 0; i < len(pattern); i++ {
@@ -47,5 +48,6 @@ func ReadBundle(pattern string, parse func(name, text string)) error {
         data, err := io.ReadAll(archive)
         if err != nil { return err }
         parse(name, string(data))
+        if name == stopAfter { return nil }
     }
 }

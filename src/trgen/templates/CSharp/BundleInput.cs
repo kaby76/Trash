@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Formats.Tar;
 using System.IO;
@@ -6,13 +7,20 @@ using System.Text.RegularExpressions;
 
 internal static class BundleInput
 {
-    internal static void Read(string pattern, Action<string, string> parse)
+    internal static void Read(string pattern, string? stopAfter, Action<string, string> parse)
+    {
+        using var input = Console.OpenStandardInput();
+        Read(input, pattern, stopAfter, parse);
+    }
+
+    internal static void Read(Stream input, string pattern, string? stopAfter, Action<string, string> parse)
     {
         if (string.IsNullOrWhiteSpace(pattern))
             throw new ArgumentException("--bundle-glob requires a nonempty pattern.");
         var regex = Glob(pattern.Replace('\\', '/'));
-        using var reader = new TarReader(Console.OpenStandardInput());
-        TarEntry entry;
+        stopAfter = stopAfter?.Replace('\\', '/');
+        using var reader = new TarReader(input, leaveOpen: true);
+        TarEntry? entry;
         while ((entry = reader.GetNextEntry()) != null)
         {
             if (entry.EntryType != TarEntryType.RegularFile &&
@@ -30,6 +38,7 @@ internal static class BundleInput
                 content = text.ReadToEnd();
             }
             parse(name, content);
+            if (name == stopAfter) return;
         }
     }
 

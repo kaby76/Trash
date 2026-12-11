@@ -63,6 +63,7 @@ bool quiet = false;
 bool perf = false;
 bool per_file = false;
 std::string bundle_glob;
+std::string bundle_stop_after;
 bool sll = false;
 std::string file_encoding = "<file_encoding>";
 long total_tokens = 0;
@@ -255,6 +256,11 @@ int TryParse(std::vector\<std::string>& args)
             if (++i >= args.size()) throw std::invalid_argument("--bundle-glob requires a pattern");
             bundle_glob = args[i];
         }
+        else if (args[i] == "--bundle-stop-after")
+        {
+            if (++i >= args.size()) throw std::invalid_argument("--bundle-stop-after requires a member name");
+            bundle_stop_after = args[i];
+        }
         else if (args[i] == "--sll")
         {
             sll = true;
@@ -273,6 +279,8 @@ int TryParse(std::vector\<std::string>& args)
             is_fns.push_back(true);
         }
     }
+    if (!bundle_stop_after.empty() && bundle_glob.empty())
+        throw std::invalid_argument("--bundle-stop-after requires --bundle-glob");
     if (!bundle_glob.empty() && !inputs.empty())
         throw std::invalid_argument("--bundle-glob cannot be combined with file names or -input");
     if (inputs.size() == 0 && bundle_glob.empty())
@@ -286,7 +294,7 @@ int TryParse(std::vector\<std::string>& args)
 #ifdef _WIN32
             _setmode(_fileno(stdin), _O_BINARY);
 #endif
-            ReadBundle(std::cin, bundle_glob, [](const std::string& name, const std::string& body) {
+            ReadBundle(std::cin, bundle_glob, bundle_stop_after, [](const std::string& name, const std::string& body) {
                 int row = static_cast<int>(inputs.size());
                 inputs.push_back(name);
                 try {

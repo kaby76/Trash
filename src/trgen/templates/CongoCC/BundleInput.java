@@ -8,9 +8,10 @@ import java.util.regex.Pattern;
 final class BundleInput {
     private BundleInput() { }
 
-    static void read(String glob, BiConsumer<String, String> parse) throws IOException {
+    static void read(String glob, String stopAfter, BiConsumer<String, String> parse) throws IOException {
         if (glob == null || glob.isEmpty()) throw new IllegalArgumentException("--bundle-glob requires a pattern");
         Pattern matcher = Pattern.compile(globRegex(glob.replace('\\', '/')));
+        stopAfter = stopAfter == null ? null : stopAfter.replace('\\', '/');
         InputStream input = System.in;
         String pendingPath = null;
         while (true) {
@@ -32,9 +33,11 @@ final class BundleInput {
             } else if (kind == '0' || kind == 0) {
                 if (pendingPath != null) name = pendingPath;
                 pendingPath = null;
-                if (matcher.matcher(name.replace('\\', '/')).matches())
+                name = name.replace('\\', '/');
+                if (matcher.matcher(name).matches()) {
                     parse.accept(name, new String(readBody(input, size), StandardCharsets.UTF_8));
-                else skipBody(input, size);
+                    if (name.equals(stopAfter)) return;
+                } else skipBody(input, size);
             } else {
                 pendingPath = null;
                 skipBody(input, size);

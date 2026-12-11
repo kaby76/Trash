@@ -21,6 +21,7 @@ public final class Test {
         boolean quiet = false;
         boolean showTree = false;
         String bundleGlob = null;
+        String bundleStopAfter = null;
         for (int i = 0; i \< args.length; i++) {
             switch (args[i]) {
                 case "-x": fromStdin = true; break;
@@ -29,6 +30,10 @@ public final class Test {
                     if (++i == args.length) throw new IllegalArgumentException("missing bundle glob");
                     bundleGlob = args[i];
                     break;
+                case "--bundle-stop-after":
+                    if (++i == args.length) throw new IllegalArgumentException("missing last bundle member");
+                    bundleStopAfter = args[i];
+                    break;
                 case "--no-output": case "-q": quiet = true; break;
                 case "-tree": case "--tree": showTree = true; break;
                 case "--input": case "-i":
@@ -36,7 +41,7 @@ public final class Test {
                     inputs.add(new Input("input", args[i]));
                     break;
                 case "--help": case "-h":
-                    System.out.println("Usage: java -cp classes Test [--input TEXT | -x | --bundle-glob PATTERN | FILE ...] [--per-file] [--no-output] [-tree]");
+                    System.out.println("Usage: java -cp classes Test [--input TEXT | -x | --bundle-glob PATTERN | FILE ...] [--bundle-stop-after MEMBER] [--per-file] [--no-output] [-tree]");
                     return;
                 default:
                     if (args[i].startsWith("-")) throw new IllegalArgumentException("unknown option: " + args[i]);
@@ -51,6 +56,7 @@ public final class Test {
                 if (!path.isBlank()) inputs.add(new Input(path.trim(), null));
             }
         }
+        if (bundleStopAfter != null && bundleGlob == null) throw new IllegalArgumentException("--bundle-stop-after requires --bundle-glob");
         if (bundleGlob != null) {
             if (!inputs.isEmpty()) throw new IllegalArgumentException("--bundle-glob cannot be combined with file names or --input");
         }
@@ -67,7 +73,7 @@ public final class Test {
         final boolean reportTree = showTree;
         final boolean reportPerFile = perFile;
         if (bundleGlob != null) {
-            BundleInput.read(bundleGlob, (name, body) -> {
+            BundleInput.read(bundleGlob, bundleStopAfter, (name, body) -> {
                 if (parseOne(new Input(name, body), index[0]++, startMethod, rulePrefix,
                         reportTree, reportPerFile)) failures[0]++;
             });

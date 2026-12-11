@@ -38,6 +38,7 @@ public class Program
     static bool perf = false;
     static bool per_file = false;
     static string bundle_glob = null;
+    static string bundle_stop_after = null;
     static bool sll = false;
     static string output_dir = null;
     static long total_tokens = 0;
@@ -126,6 +127,11 @@ public class Program
                 if (++i >= args.Length) throw new ArgumentException("--bundle-glob requires a pattern.");
                 bundle_glob = args[i];
             }
+            else if (args[i] == "--bundle-stop-after")
+            {
+                if (++i >= args.Length) throw new ArgumentException("--bundle-stop-after requires a member name.");
+                bundle_stop_after = args[i];
+            }
             else if (args[i] == "--sll")
             {
                 sll = true;
@@ -140,6 +146,7 @@ public class Program
                 is_fns.Add(true);
             }
         }
+        if (bundle_stop_after != null && bundle_glob == null) throw new ArgumentException("--bundle-stop-after requires --bundle-glob.");
         if (inputs.Count() == 0 && bundle_glob == null)
         {
             ParseStdin();
@@ -150,7 +157,7 @@ public class Program
             if (bundle_glob != null)
             {
                 if (inputs.Count != 0) throw new ArgumentException("--bundle-glob cannot be combined with file names or -input.");
-                BundleInput.Read(bundle_glob, (name, text) =>
+                BundleInput.Read(bundle_glob, bundle_stop_after, (name, text) =>
                 {
                     int row = inputs.Count;
                     inputs.Add(name);

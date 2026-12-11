@@ -46,6 +46,7 @@ public class Test {
     public static void main(String[] args) throws  FileNotFoundException, IOException
     {
         String bundle_glob = null;
+        String bundle_stop_after = null;
         if (java.util.Arrays.asList(args).contains("-x") && java.util.Arrays.asList(args).contains("--bundle-glob"))
             throw new IllegalArgumentException("--bundle-glob cannot be combined with -x");
         List\<Boolean> is_fns = new ArrayList\<Boolean>();
@@ -120,6 +121,11 @@ public class Test {
                 if (++i >= args.length) throw new IllegalArgumentException("--bundle-glob requires a pattern");
                 bundle_glob = args[i];
             }
+            else if (args[i].equals("--bundle-stop-after"))
+            {
+                if (++i >= args.length) throw new IllegalArgumentException("--bundle-stop-after requires a member name");
+                bundle_stop_after = args[i];
+            }
             else if (args[i].equals("--sll"))
             {
                 sll = true;
@@ -139,6 +145,7 @@ public class Test {
             }
         }
         CharStream str = null;
+        if (bundle_stop_after != null && bundle_glob == null) throw new IllegalArgumentException("--bundle-stop-after requires --bundle-glob");
         if (bundle_glob != null && !inputs.isEmpty()) throw new IllegalArgumentException("--bundle-glob cannot be combined with file names or -input");
         if (inputs.size() == 0 && bundle_glob == null)
         {
@@ -148,7 +155,7 @@ public class Test {
         {
             Instant start = Instant.now();
             if (bundle_glob != null) {
-                BundleInput.read(bundle_glob, (name, body) -> {
+                BundleInput.read(bundle_glob, bundle_stop_after, (name, body) -> {
                     int row = inputs.size();
                     inputs.add(name);
                     DoParse(CharStreams.fromString(body), name, row);

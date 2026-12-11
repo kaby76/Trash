@@ -34,6 +34,8 @@ class _BundleReader {
       size -= part.length;
     }
   }
+
+  Future<void> close() => _chunks.cancel();
 }
 
 String _field(List<int> data, int start, int length) {
@@ -57,10 +59,12 @@ RegExp _glob(String pattern) {
   return RegExp(result.toString());
 }
 
-Future<void> readBundle(String pattern, Future<void> Function(String, String) parse) async {
+Future<void> readBundle(String pattern, String? stopAfter, Future<void> Function(String, String) parse) async {
   final matcher = _glob(pattern);
+  stopAfter = stopAfter?.replaceAll('\\', '/');
   final input = _BundleReader();
   String? pendingPath;
+  try {
   while (true) {
     final header = await input.read(512);
     if (header.isEmpty) return;
@@ -87,8 +91,10 @@ Future<void> readBundle(String pattern, Future<void> Function(String, String) pa
     } else if (type == 48 || type == 0) {
       name = pendingPath ?? name;
       pendingPath = null;
-      if (matcher.hasMatch(name.replaceAll('\\', '/'))) {
+      name = name.replaceAll('\\', '/');
+      if (matcher.hasMatch(name)) {
         await parse(name, utf8.decode(await input.read(size)));
+        if (name == stopAfter) return;
       } else {
         await input.skip(size);
       }
@@ -97,5 +103,8 @@ Future<void> readBundle(String pattern, Future<void> Function(String, String) pa
       await input.skip(size);
     }
     await input.skip((512 - (size % 512)) % 512);
+  }
+  } finally {
+    await input.close();
   }
 }

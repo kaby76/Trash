@@ -73,11 +73,12 @@ fn glob_matches(pattern: &str, name: &str) -> bool {
     visit(pattern.as_bytes(), name.as_bytes(), 0, 0, &mut HashMap::new())
 }
 
-pub fn read_bundle(pattern: &str, mut parse: impl FnMut(&str, &str)) -> io::Result<()> {
+pub fn read_bundle(pattern: &str, stop_after: Option<&str>, mut parse: impl FnMut(&str, &str)) -> io::Result<()> {
     if pattern.is_empty() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "--bundle-glob requires a pattern"));
     }
     let pattern = pattern.replace('\\', "/");
+    let stop_after = stop_after.map(|name| name.replace('\\', "/"));
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let mut pending_path = None;
@@ -100,6 +101,7 @@ pub fn read_bundle(pattern: &str, mut parse: impl FnMut(&str, &str)) -> io::Resu
                     let body = String::from_utf8(read_body(&mut input, size)?)
                         .map_err(|_| invalid("tar member is not UTF-8"))?;
                     parse(&name, &body);
+                    if stop_after.as_deref() == Some(name.as_str()) { return Ok(()); }
                 } else { skip(&mut input, size)?; }
             }
             b'g' => { skip(&mut input, size)?; }

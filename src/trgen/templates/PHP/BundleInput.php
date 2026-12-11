@@ -27,8 +27,9 @@ function bundle_skip($stream, int $size): void {
     while ($size > 0) { $chunk = bundle_read_exact($stream, min(65536, $size)); $size -= strlen($chunk); }
 }
 
-function read_bundle(string $glob, callable $parse): void {
+function read_bundle(string $glob, ?string $stop_after, callable $parse): void {
     $matcher = bundle_glob_regex($glob);
+    if ($stop_after !== null) $stop_after = str_replace('\\', '/', $stop_after);
     $stream = fopen('php://stdin', 'rb');
     $pendingPath = null;
     while (true) {
@@ -57,8 +58,11 @@ function read_bundle(string $glob, callable $parse): void {
         } elseif ($type === "0" || $type === "\0") {
             if ($pendingPath !== null) $name = $pendingPath;
             $pendingPath = null;
-            if (preg_match($matcher, str_replace('\\', '/', $name))) $parse($name, bundle_read_exact($stream, $size));
-            else bundle_skip($stream, $size);
+            $name = str_replace('\\', '/', $name);
+            if (preg_match($matcher, $name)) {
+                $parse($name, bundle_read_exact($stream, $size));
+                if ($name === $stop_after) return;
+            } else bundle_skip($stream, $size);
         } else {
             if ($type !== 'g') $pendingPath = null;
             bundle_skip($stream, $size);

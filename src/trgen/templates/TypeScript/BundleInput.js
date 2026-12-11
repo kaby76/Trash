@@ -35,6 +35,10 @@ class StreamReader {
             size -= count;
         }
     }
+
+    async close() {
+        if (this.iterator.return) await this.iterator.return();
+    }
 }
 
 function field(data, start, length) {
@@ -72,8 +76,9 @@ function globRegex(pattern) {
     return new RegExp(expression + '$');
 }
 
-export async function readBundle(pattern, onMember) {
+export async function readBundle(pattern, stopAfter, onMember) {
     const matcher = globRegex(pattern);
+    stopAfter = stopAfter?.replaceAll('\\', '/');
     const input = new StreamReader();
     let pendingPath = null;
     while (true) {
@@ -95,6 +100,10 @@ export async function readBundle(pattern, onMember) {
             if (matcher.test(name)) {
                 const body = await input.read(size);
                 onMember(name, body.toString('utf8'));
+                if (name === stopAfter) {
+                    await input.close();
+                    return;
+                }
             } else await input.skip(size);
         } else {
             if (type !== 103) pendingPath = null;

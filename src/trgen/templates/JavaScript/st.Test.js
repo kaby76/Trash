@@ -70,6 +70,7 @@ var first_file_parse_seconds = 0;
 var inputs = [];
 var is_fns = [];
 var bundle_glob = null;
+var bundle_stop_after = null;
 
 function splitLines(t) { return t.split(/\r\n|\r|\n/); }
 
@@ -128,6 +129,10 @@ async function main() {
                 if (++i >= process.argv.length) throw new Error('--bundle-glob requires a pattern');
                 bundle_glob = process.argv[i];
                 break;
+            case '--bundle-stop-after':
+                if (++i >= process.argv.length) throw new Error('--bundle-stop-after requires a member name');
+                bundle_stop_after = process.argv[i];
+                break;
             case '--sll':
                 sll = true;
                 break;
@@ -142,6 +147,7 @@ async function main() {
                 break;
         }
     }
+    if (bundle_stop_after !== null && bundle_glob === null) throw new Error('--bundle-stop-after requires --bundle-glob');
     if (bundle_glob !== null && inputs.length) throw new Error('--bundle-glob cannot be combined with file names or -input');
     if (inputs.length == 0 && bundle_glob === null) {
         ParseStdin();
@@ -150,7 +156,7 @@ async function main() {
         const timer = new Timer({ label: 'test-timer' });
         timer.start();
         if (bundle_glob !== null) {
-            await readBundle(bundle_glob, (name, body) => {
+            await readBundle(bundle_glob, bundle_stop_after, (name, body) => {
                 const row = inputs.length;
                 inputs.push(name);
                 DoParse(antlr4.CharStreams.fromString(body), name, row);

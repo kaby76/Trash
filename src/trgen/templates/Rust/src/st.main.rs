@@ -138,6 +138,7 @@ struct Flags {
     per_file: bool,
     output_dir: Option\<String>,
     bundle_glob: Option\<String>,
+    bundle_stop_after: Option\<String>,
 }
 
 fn main() {
@@ -154,6 +155,7 @@ fn main() {
         per_file: false,
         output_dir: None,
         bundle_glob: None,
+        bundle_stop_after: None,
     };
 
     let args: Vec\<String> = env::args().collect();
@@ -188,6 +190,10 @@ fn main() {
                 i += 1;
                 flags.bundle_glob = Some(args.get(i).expect("--bundle-glob requires a pattern").clone());
             }
+            "--bundle-stop-after" => {
+                i += 1;
+                flags.bundle_stop_after = Some(args.get(i).expect("--bundle-stop-after requires a member name").clone());
+            }
             "-trace" => flags.show_trace = true,
             "-x" => {
                 let stdin = io::stdin();
@@ -207,6 +213,10 @@ fn main() {
         i += 1;
     }
 
+    if flags.bundle_stop_after.is_some() && flags.bundle_glob.is_none() {
+        eprintln!("--bundle-stop-after requires --bundle-glob");
+        process::exit(2);
+    }
     if flags.bundle_glob.is_some() && !flags.inputs.is_empty() {
         eprintln!("--bundle-glob cannot be combined with file names or -input");
         process::exit(2);
@@ -236,7 +246,7 @@ fn main() {
             file_count += 1;
         };
         if let Some(ref glob) = flags.bundle_glob {
-            if let Err(e) = bundle_input::read_bundle(glob, |name, body| parse_one(name, Some(body))) {
+            if let Err(e) = bundle_input::read_bundle(glob, flags.bundle_stop_after.as_deref(), |name, body| parse_one(name, Some(body))) {
                 eprintln!("bundle input: {}", e);
                 process::exit(2);
             }

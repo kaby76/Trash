@@ -43,9 +43,10 @@ inline std::regex BundleGlob(const std::string& pattern) {
     return std::regex(expression + "$", std::regex::ECMAScript);
 }
 
-inline void ReadBundle(std::istream& input, std::string pattern,
+inline void ReadBundle(std::istream& input, std::string pattern, std::string stopAfter,
                        const std::function<void(const std::string&, const std::string&)>& parse) {
     std::replace(pattern.begin(), pattern.end(), '\\', '/');
+    std::replace(stopAfter.begin(), stopAfter.end(), '\\', '/');
     auto matcher = BundleGlob(pattern);
     std::string pendingPath;
     while (true) {
@@ -75,8 +76,10 @@ inline void ReadBundle(std::istream& input, std::string pattern,
             if (!pendingPath.empty()) name = pendingPath;
             pendingPath.clear();
             std::replace(name.begin(), name.end(), '\\', '/');
-            if (std::regex_match(name, matcher)) parse(name, BundleRead(input, size));
-            else BundleSkip(input, size);
+            if (std::regex_match(name, matcher)) {
+                parse(name, BundleRead(input, size));
+                if (name == stopAfter) return;
+            } else BundleSkip(input, size);
         } else {
             if (type != 'g') pendingPath.clear();
             BundleSkip(input, size);

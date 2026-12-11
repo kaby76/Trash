@@ -58,6 +58,7 @@ var show_trace = false;
 var inputs = List\<String>.empty(growable: true);
 var is_fns = List\<bool>.empty(growable: true);
 String? bundle_glob;
+String? bundle_stop_after;
 var file_encoding = "<file_encoding>";
 var binary = <binary>;
 var error_code = 0;
@@ -139,6 +140,11 @@ void main(List\<String> args) async {
             if (++i >= args.length) throw ArgumentError('--bundle-glob requires a pattern');
             bundle_glob = args[i];
         }
+        else if (args[i] == '--bundle-stop-after')
+        {
+            if (++i >= args.length) throw ArgumentError('--bundle-stop-after requires a member name');
+            bundle_stop_after = args[i];
+        }
         else if (args[i] == "--sll")
         {
             sll = true;
@@ -157,6 +163,7 @@ void main(List\<String> args) async {
             is_fns.add(true);
         }
     }
+    if (bundle_stop_after != null && bundle_glob == null) throw ArgumentError('--bundle-stop-after requires --bundle-glob');
     if (bundle_glob != null && inputs.isNotEmpty) throw ArgumentError('--bundle-glob cannot be combined with file names or -input');
     if (inputs.length == 0 && bundle_glob == null)
     {
@@ -167,7 +174,7 @@ void main(List\<String> args) async {
         Stopwatch s = new Stopwatch();
         s.start();
         if (bundle_glob != null) {
-            await readBundle(bundle_glob!, (name, body) async {
+            await readBundle(bundle_glob!, bundle_stop_after, (name, body) async {
                 final row = inputs.length;
                 inputs.add(name);
                 final source = await InputStream.fromString(body);

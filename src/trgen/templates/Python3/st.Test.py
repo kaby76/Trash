@@ -72,6 +72,7 @@ def main(argv):
     inputs = []
     is_fns = []
     bundle_glob = None
+    bundle_stop_after = None
     prefix = ""
     i = 1
     while i \< len(argv):
@@ -114,6 +115,11 @@ def main(argv):
             if i >= len(argv):
                 raise ValueError('--bundle-glob requires a pattern')
             bundle_glob = argv[i]
+        elif arg == '--bundle-stop-after':
+            i += 1
+            if i >= len(argv):
+                raise ValueError('--bundle-stop-after requires a member name')
+            bundle_stop_after = argv[i]
         elif arg == "--sll":
             sll = True
         elif arg == "-trace":
@@ -125,6 +131,8 @@ def main(argv):
             inputs.append(argv[i])
             is_fns.append(True)
         i = i + 1
+    if bundle_stop_after is not None and bundle_glob is None:
+        raise ValueError('--bundle-stop-after requires --bundle-glob')
     if bundle_glob is not None and inputs:
         raise ValueError('--bundle-glob cannot be combined with file names or -input')
     if len(inputs) == 0 and bundle_glob is None:
@@ -132,7 +140,7 @@ def main(argv):
     else:
         start_time = datetime.now()
         if bundle_glob is not None:
-            for name, body in read_bundle(bundle_glob, encoding or 'utf-8'):
+            for name, body in read_bundle(bundle_glob, bundle_stop_after, encoding or 'utf-8'):
                 row = len(inputs)
                 inputs.append(name)
                 DoParse(InputStream(body), name, row)

@@ -101,6 +101,7 @@ function main($argv) : void {
     global $first_file_tokens;
     global $first_file_parse_seconds;
     $bundle_glob = null;
+    $bundle_stop_after = null;
     if (in_array('-x', $argv) && in_array('--bundle-glob', $argv)) throw new InvalidArgumentException('--bundle-glob cannot be combined with -x');
     for ($i = 1; $i \< count($argv); $i++) {
         if ($argv[$i] == "-tokens") {
@@ -132,6 +133,9 @@ function main($argv) : void {
         } else if ($argv[$i] == "--bundle-glob") {
             if (++$i >= count($argv)) throw new InvalidArgumentException('--bundle-glob requires a pattern');
             $bundle_glob = $argv[$i];
+        } else if ($argv[$i] == "--bundle-stop-after") {
+            if (++$i >= count($argv)) throw new InvalidArgumentException('--bundle-stop-after requires a member name');
+            $bundle_stop_after = $argv[$i];
         } else if ($argv[$i] == "-trace") {
             $show_trace = true;
         } else if ($argv[$i][0] == "-") {
@@ -140,6 +144,7 @@ function main($argv) : void {
             array_push($is_fns, true);
         }
     }
+    if ($bundle_stop_after !== null && $bundle_glob === null) throw new InvalidArgumentException('--bundle-stop-after requires --bundle-glob');
     if ($bundle_glob !== null && count($inputs) !== 0) throw new InvalidArgumentException('--bundle-glob cannot be combined with file names or -input');
     if (count($inputs) == 0 && $bundle_glob === null) {
         ParseStdin();
@@ -148,7 +153,7 @@ function main($argv) : void {
         $timer = new Timer;
         $timer->start();
         if ($bundle_glob !== null) {
-            read_bundle($bundle_glob, function ($name, $body) use (&$inputs) {
+            read_bundle($bundle_glob, $bundle_stop_after, function ($name, $body) use (&$inputs) {
                 $row = count($inputs);
                 $inputs[] = $name;
                 DoParse(InputStream::fromString($body), $name, $row);

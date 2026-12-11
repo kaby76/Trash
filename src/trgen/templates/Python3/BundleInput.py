@@ -27,10 +27,12 @@ def _glob_regex(pattern):
     return re.compile(''.join(parts))
 
 
-def read_bundle(pattern, encoding='utf-8'):
+def read_bundle(pattern, stop_after=None, encoding='utf-8'):
     if not pattern:
         raise ValueError('--bundle-glob requires a nonempty pattern')
     matcher = _glob_regex(pattern)
+    if stop_after is not None:
+        stop_after = stop_after.replace('\\', '/')
     with tarfile.open(fileobj=sys.stdin.buffer, mode='r|*') as archive:
         for member in archive:
             if not member.isfile() or not matcher.match(member.name):
@@ -38,4 +40,7 @@ def read_bundle(pattern, encoding='utf-8'):
             source = archive.extractfile(member)
             if source is None:
                 continue
-            yield member.name, source.read().decode(encoding)
+            name = member.name.replace('\\', '/')
+            yield name, source.read().decode(encoding)
+            if name == stop_after:
+                return

@@ -86,11 +86,15 @@ PAX/tar bundle from standard input and parse each matching regular member.
 prefix also matches zero directories. Member names appear in per-file output.
 The archive is input only: the driver does not extract or write a bundle.
 Use `--bundle-glob` by itself instead of file arguments, `-input`, or `-x`.
+If the last wanted member is known, add `--bundle-stop-after MEMBER` with its
+exact archive path. The driver returns immediately after parsing that member,
+without reading the rest of the archive. This option requires `--bundle-glob`; if the
+member is absent, the driver reads the full archive as usual.
 
 For example:
 
 ```sh
-cat sources.tar | ./Test --bundle-glob 'src/**/*.java' --per-file
+./Test --bundle-glob 'src/**/*.java' --bundle-stop-after 'src/Last.java' --per-file < sources.tar
 ```
 
 The generated driver writes only total elapsed time (`TT`) to stderr by default.

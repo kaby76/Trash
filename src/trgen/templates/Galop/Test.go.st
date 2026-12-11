@@ -17,7 +17,7 @@ import (
 var inputs []string
 var filenames []bool
 var quiet, tee, treeOutput, tokenOutput, perf, perFile bool
-var prefix, outputDir, bundleGlob string
+var prefix, outputDir, bundleGlob, bundleStopAfter string
 var totalTokens int64
 var totalSeconds float64
 var firstTokens int64
@@ -41,6 +41,10 @@ func main() {
             i++
             if i >= len(os.Args) { fatal("missing value for --bundle-glob") }
             bundleGlob = os.Args[i]
+        case "--bundle-stop-after":
+            i++
+            if i >= len(os.Args) { fatal("missing value for --bundle-stop-after") }
+            bundleStopAfter = os.Args[i]
         case "-trace": // Galop does not expose an execution trace.
         case "-prefix", "-input", "-o":
             i++
@@ -67,6 +71,7 @@ func main() {
             inputs = append(inputs, arg); filenames = append(filenames, true)
         }
     }
+    if bundleStopAfter != "" && bundleGlob == "" { fatal("--bundle-stop-after requires --bundle-glob") }
     if bundleGlob != "" && len(inputs) != 0 { fatal("--bundle-glob cannot be combined with file names, -input, or -x") }
     if len(inputs) == 0 && bundleGlob == "" {
         src, err := io.ReadAll(os.Stdin)
@@ -75,7 +80,7 @@ func main() {
     } else {
         start := time.Now()
         if bundleGlob != "" {
-            err := ReadBundle(bundleGlob, func(name, text string) {
+            err := ReadBundle(bundleGlob, bundleStopAfter, func(name, text string) {
                 row := len(inputs)
                 inputs = append(inputs, name)
                 parse(text, name, row)
