@@ -18,7 +18,7 @@ Read a static semantics spec file and generate code.
 
 ## Current version
 
-Release 5.2.0.
+Release 5.3.0.
 
 ## License
 

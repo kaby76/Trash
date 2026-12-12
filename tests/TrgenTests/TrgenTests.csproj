@@ -25,4 +25,8 @@
     <ProjectReference Include="../../src/trglob/trglob.csproj" Aliases="trglob" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../src/trgen/templates/CSharp/BundleInput.cs" Link="BundleInput.cs" />
+  </ItemGroup>
+
 </Project>

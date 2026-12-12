@@ -82,6 +82,63 @@ public sealed class TrparseBundleInputTests
         Assert.Equal("src/One.java.errors", reader.GetNextEntry()!.Name);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BundleGlobPreservesPaxGlobalAttributes(bool writeDfaCache)
+    {
+        using var archive = new MemoryStream();
+        using (var writer = new TarWriter(archive, TarEntryFormat.Pax, leaveOpen: true))
+        {
+            writer.WriteEntry(new PaxGlobalExtendedAttributesTarEntry(
+                new Dictionary<string, string> { ["comment"] = "JDK source archive" }));
+            writer.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile,
+                "jdk-jdk-27-ga/src/One.java")
+            {
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes("one = %x41\r\n"))
+            });
+        }
+
+        var arguments = new List<string> { "--allstar", "-L", InterpDirectory,
+            "--bundle-glob", "**/src/**/*.java" };
+        if (writeDfaCache) arguments.Add("--write-dfa-cache");
+        var (exitCode, output, stderr) = Run(archive.ToArray(), arguments.ToArray());
+
+        Assert.True(exitCode == 0, stderr);
+        using var reader = new TarReader(new MemoryStream(output));
+        if (writeDfaCache)
+            Assert.Equal("trparse.dfacache", reader.GetNextEntry()!.Name);
+        var global = Assert.IsType<PaxGlobalExtendedAttributesTarEntry>(
+            reader.GetNextEntry());
+        Assert.Equal("JDK source archive", global.GlobalExtendedAttributes["comment"]);
+        Assert.Equal("jdk-jdk-27-ga/src/One.java", reader.GetNextEntry()!.Name);
+        Assert.Equal("jdk-jdk-27-ga/src/One.java.pt", reader.GetNextEntry()!.Name);
+        Assert.Equal("jdk-jdk-27-ga/src/One.java.errors", reader.GetNextEntry()!.Name);
+    }
+
+    [Fact]
+    public void BundleGlobWithPaxGlobalAttributesSupportsNoOutput()
+    {
+        using var archive = new MemoryStream();
+        using (var writer = new TarWriter(archive, TarEntryFormat.Pax, leaveOpen: true))
+        {
+            writer.WriteEntry(new PaxGlobalExtendedAttributesTarEntry(
+                new Dictionary<string, string> { ["comment"] = "JDK source archive" }));
+            writer.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile,
+                "jdk-jdk-27-ga/src/One.java")
+            {
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes("one = %x41\r\n"))
+            });
+        }
+
+        var (exitCode, output, stderr) = Run(archive.ToArray(), "--allstar", "-L",
+            InterpDirectory, "--bundle-glob", "**/src/**/*.java", "--no-output");
+
+        Assert.True(exitCode == 0, stderr);
+        Assert.Empty(output);
+        Assert.Contains("TT:", stderr);
+    }
+
     [Fact]
     public void FailedParseRetainsSourceAndAddsErrors()
     {

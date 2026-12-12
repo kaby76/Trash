@@ -638,7 +638,7 @@ namespace Trash
             }
         }
 
-        public static string version = "5.2.0";
+        public static string version = "5.3.0";
 
         // For maven-generated code.
         public List<string> failed_modules = new List<string>();
@@ -1632,8 +1632,27 @@ namespace Trash
                                     );
                             to = FixedName(f, config, test);
                         }
-                        var content = ReadAllTextShared(from);
-                        InstantiateTemplateFile(config, test, from, to, content);
+                        // Grammar source directories may contain archives, images, and
+                        // other binary files. Only StringTemplate inputs and shell
+                        // scripts need text processing; copy everything else as bytes.
+                        var sourceName = Path.GetFileName(from);
+                        var isTemplate = sourceName.StartsWith("stg-", StringComparison.Ordinal)
+                            || sourceName.StartsWith("stg.", StringComparison.Ordinal)
+                            || sourceName.EndsWith(".stg", StringComparison.Ordinal)
+                            || sourceName.StartsWith("st-", StringComparison.Ordinal)
+                            || sourceName.StartsWith("st.", StringComparison.Ordinal)
+                            || sourceName.EndsWith(".st", StringComparison.Ordinal);
+                        if (isTemplate || to.EndsWith(".sh", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var content = ReadAllTextShared(from);
+                            InstantiateTemplateFile(config, test, from, to, content);
+                        }
+                        else
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                            System.Console.Error.WriteLine("Copying source file from " + from + " to " + to);
+                            File.Copy(from, to, overwrite: true);
+                        }
                     }
                 }
             }
@@ -1982,6 +2001,10 @@ namespace Trash
             t.Add("go_parser_name", test.fully_qualified_go_parser_name);
             t.Add("grammar_file", test.tool_grammar_files.First());
             t.Add("grammar_name", test.grammar_name);
+            // Galop exports a combined grammar's lexer under the grammar name,
+            // while a split grammar uses the actual lexer grammar name.
+            t.Add("galop_lexer_name", Cap(test.tool_grammar_files.Count == 1
+                ? test.grammar_name : test.fully_qualified_lexer_name));
             t.Add("has_name_space", test.package != null && test.package != "");
             t.Add("is_combined_grammar", test.tool_grammar_files.Count() == 1);
             t.Add("lexer_grammar_file", re.Replace(test.lexer_grammar_file_name, ""));
