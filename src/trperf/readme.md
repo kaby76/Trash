@@ -67,7 +67,7 @@ be in a trgen-generated parser directory, or use the -p option.
 
 ## Current version
 
-Release 5.3.0.
+Use `--version` to display the installed version.
 
 ## License
 

@@ -18,7 +18,7 @@ Get strings from a PDF file using IText.
 
 ## Current version
 
-Release 5.3.0.
+Use `--version` to display the installed version.
 
 ## License
 

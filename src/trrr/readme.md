@@ -14,7 +14,7 @@
 
 ## Current version
 
-Release 5.3.0.
+Use `--version` to display the installed version.
 
 ## License
 

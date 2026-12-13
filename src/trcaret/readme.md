@@ -18,7 +18,7 @@ Reads a tree from stdin and prints lines and caret marks.
 
 ## Current version
 
-Release 5.3.0.
+Use `--version` to display the installed version.
 
 ## License
 

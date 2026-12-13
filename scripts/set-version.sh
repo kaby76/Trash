@@ -1,114 +1,22 @@
-#!/usr/bin/bash
-#set -e
-#set -x
-version="5.3.0"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd src
-directories=`find . -maxdepth 1 -type d -name "tr*"`
-cwd=`pwd`
-dotnet tool install -g trash
-for i in $directories
-do
-    echo $i
-    if [ "$i" == "." ]
-    then
-        continue
-    fi
-    cd $cwd/$i
-    if [[ "$?" != "0" ]]
-    then
-        continue
-    fi
-    csproj=`find . -maxdepth 1 -name '*.csproj'`
-    if [[ "$csproj" == "" ]]
-    then
-        cd ..
-        continue
-    fi
-    if [[ ! -f "$i.csproj" ]]
-    then
-        continue
-    fi
-    dotnet trash xml2 "$i.csproj" | grep -i PackAsTool 2> /dev/null 1> /dev/null
-    if [[ "$?" != "0" ]]
-    then
-        continue
-    fi
-    if [[ ! -f "readme.md" ]]
-    then
-        continue;
-    fi
-    echo $i
-    for csproj in *.csproj
-    do
-        sed -i -e "s%[<][Vv]ersion[>].*[<][/][Vv]ersion[>]%<Version\>$version</Version>%" $csproj
-    done
-    sed -i -E 's%^Release [0-9]*[.][0-9]*([.][0-9]*)*.*$%Release '"$version"'.%' readme.md
-    for cs in *.cs
-    do
-        sed -i -E "s%public string Version \{ get; set; \} = \"[0-9][.][0-9]*([.][0-9]*)*\";%public string Version \{ get; set; \} = \"$version\";%" $cs
-    done
-    cd ..
-done
+#!/usr/bin/env bash
+# Set the shared package version and the local dotnet tool manifest.
+set -euo pipefail
 
-for i in tragl
-do
-    echo $i
-    if [ "$i" == "." ]
-    then
-        continue
-    fi
-    cd $cwd/$i
-    if [[ "$?" != "0" ]]
-    then
-        continue
-    fi
-    csproj=`find . -maxdepth 1 -name '*.csproj'`
-    if [[ "$csproj" == "" ]]
-    then
-        cd ..
-        continue
-    fi
-    if [[ ! -f "$i.csproj" ]]
-    then
-        continue
-    fi
-    if [[ ! -f "readme.md" ]]
-    then
-        continue;
-    fi
-    echo $i
-    sed -i -e "s%[<][Vv]ersion[>].*[<][/][Vv]ersion[>]%<Version\>$version</Version>%" "$i.csproj"
-    sed -i -E 's%^Release [0-9]*[.][0-9]*([.][0-9]*)*.*$%Release '"$version"'.%' readme.md
-    sed -i -E "s%public string Version \{ get; set; \} = \"[0-9][.][0-9]*([.][0-9]*)*\";%public string Version \{ get; set; \} = \"$version\";%" Config.cs
-    cd ..
-done
+if [[ $# -ne 1 || ! $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+    echo "Usage: bash scripts/set-version.sh MAJOR.MINOR.PATCH[-PRERELEASE]" >&2
+    exit 2
+fi
 
-for i in trgen trash
-do
-    pushd $i
-    rm -f asdfasdf
-    for f in Command.cs Program.cs
-    do
-        if [ ! -f $f ]
-        then
-            continue
-        fi
-        cat $f | sed -e 's%public static string version = "[^"]*";%public static string version = "'$version'";%' > asdfasdf
-        mv asdfasdf $f
-    done
-    popd
-done
+version=$1
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+repo_root=$(cd -- "$script_dir/.." && pwd -P)
+props="$repo_root/Directory.Build.props"
+manifest="$repo_root/.config/dotnet-tools.json"
 
-pushd $SCRIPT_DIR
-rm -f asdfasdf
-for f in publish.sh
-do
-    if [ ! -f $f ]
-    then
-        continue
-    fi
-    cat $f | sed -e 's%version=.*$%version='$version'%' > asdfasdf
-    mv asdfasdf $f
-done
-popd
+grep -Eq '<Version>[^<]+</Version>' "$props"
+grep -Eq '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$manifest"
+
+sed -i -E "s#<Version>[^<]+</Version>#<Version>$version</Version>#" "$props"
+sed -i -E "s#(\"version\"[[:space:]]*:[[:space:]]*\")[^\"]+(\")#\1$version\2#" "$manifest"
+
+echo "Trash version set to $version in Directory.Build.props and .config/dotnet-tools.json"

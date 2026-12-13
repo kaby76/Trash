@@ -24,7 +24,7 @@ for example `desc.xml:/desc/targets=CSharp`. For standard input, the prefix is
 
 ## Current version
 
-Release 5.3.0.
+Use `--version` to display the installed version.
 
 ## License
 

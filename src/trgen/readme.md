@@ -132,7 +132,7 @@ With `--perf`, six summary lines are printed after all files are parsed:
 
 ## Current version
 
-Release 5.3.0.
+Use `--version` to display the installed version.
 
 ## Ignore file
 

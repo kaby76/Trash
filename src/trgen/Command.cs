@@ -638,7 +638,7 @@ namespace Trash
             }
         }
 
-        public static string version = "5.3.0";
+        public static string version => TrashVersioning.ToolVersion.For(typeof(Command));
 
         // For maven-generated code.
         public List<string> failed_modules = new List<string>();

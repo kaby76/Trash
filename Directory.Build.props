@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- The version shared by Trash packages and executable assemblies. -->
+    <Version>5.3.0</Version>
+  </PropertyGroup>
+</Project>
