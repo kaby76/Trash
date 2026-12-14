@@ -49,7 +49,7 @@ public class GalopTargetTests
             Assert.True(File.Exists(Path.Combine(generated,
                 splitGrammar ? "ExprLexer.g4" : "Expr.g4")));
             var driver = File.ReadAllText(Path.Combine(generated, "Test.go"));
-            Assert.Contains(splitGrammar ? "ExprLexerLex(src)" : "ExprLex(src)", driver);
+            Assert.Contains("ExprLex(src)", driver);
             Assert.Contains("ParseStart_(tokens)", driver);
             Assert.Contains("go 1.27", File.ReadAllText(Path.Combine(generated, "go.mod")));
             Assert.Contains("case \"-x\"", driver);
@@ -57,7 +57,16 @@ public class GalopTargetTests
             Assert.Contains("case \"--perf\"", driver);
             Assert.Contains("case \"-tree\"", driver);
             Assert.Contains("case \"-tokens\"", driver);
-            Assert.Contains("-package main", File.ReadAllText(Path.Combine(generated, "build.sh")));
+            var shellBuild = File.ReadAllText(Path.Combine(generated, "build.sh"));
+            var powershellBuild = File.ReadAllText(Path.Combine(generated, "build.ps1"));
+            Assert.True(File.Exists(Path.Combine(generated, "fold-ascii-case.xq")));
+            Assert.Contains("dotnet trash xquery -q fold-ascii-case.xq", shellBuild);
+            Assert.Contains("dotnet trash xquery -q fold-ascii-case.xq", powershellBuild);
+            if (splitGrammar)
+            {
+                Assert.Matches(@"(?m)^""\$GALOP"" -o \. -package main[ \t]+""ExprLexer\.g4""[ \t]+""ExprParser\.g4""[ \t]*\r?$", shellBuild);
+                Assert.Matches(@"(?m)^& \$galop -o \. -package main[ \t]+""ExprLexer\.g4""[ \t]+""ExprParser\.g4""[ \t]*\r?$", powershellBuild);
+            }
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
