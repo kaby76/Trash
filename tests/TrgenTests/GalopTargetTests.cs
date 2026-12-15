@@ -64,8 +64,8 @@ public class GalopTargetTests
             Assert.Contains("dotnet trash xquery -q fold-ascii-case.xq", powershellBuild);
             if (splitGrammar)
             {
-                Assert.Matches(@"(?m)^""\$GALOP"" -o \. -package main[ \t]+""ExprLexer\.g4""[ \t]+""ExprParser\.g4""[ \t]*\r?$", shellBuild);
-                Assert.Matches(@"(?m)^& \$galop -o \. -package main[ \t]+""ExprLexer\.g4""[ \t]+""ExprParser\.g4""[ \t]*\r?$", powershellBuild);
+                Assert.Matches(@"(?m)^dotnet trash wdog -t 420 ""\$GALOP"" -o \. -package main[ \t]+""ExprLexer\.g4""[ \t]+""ExprParser\.g4""[ \t]*\r?$", shellBuild);
+                Assert.Matches(@"(?m)^& dotnet trash wdog -t 420 \$galop -o \. -package main[ \t]+""ExprLexer\.g4""[ \t]+""ExprParser\.g4""[ \t]*\r?$", powershellBuild);
             }
         }
         finally { Directory.Delete(directory, recursive: true); }
