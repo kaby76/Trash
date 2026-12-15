@@ -19,7 +19,7 @@ This tool is part of Trash, Transformations for Antlr Shell.
 
 ## Current version
 
-Release 5.2.0.
+Use `--version` to display the installed version.
 
 ## License
 

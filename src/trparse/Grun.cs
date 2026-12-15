@@ -605,6 +605,15 @@ public class Grun
             TarEntry entry;
             while ((entry = reader.GetNextEntry(copyData: false)) != null)
             {
+                // A PAX global header applies metadata to later entries. It is
+                // not a file and cannot be converted to a PaxTarEntry.
+                if (entry is PaxGlobalExtendedAttributesTarEntry global)
+                {
+                    if (writer != null)
+                        writer.WriteEntry(new PaxGlobalExtendedAttributesTarEntry(
+                            global.GlobalExtendedAttributes));
+                    continue;
+                }
                 var name = AntlrJson.ArtifactBundle.ValidateMemberName(entry.Name);
                 if (!names.Add(name))
                     throw new InvalidDataException($"Duplicate bundle member '{name}'.");
@@ -701,7 +710,13 @@ public class Grun
                 using var outputReader = new TarReader(temporary, leaveOpen: true);
                 TarEntry outputEntry;
                 while ((outputEntry = outputReader.GetNextEntry(copyData: false)) != null)
-                    finalWriter.WriteEntry(new PaxTarEntry(outputEntry));
+                {
+                    if (outputEntry is PaxGlobalExtendedAttributesTarEntry global)
+                        finalWriter.WriteEntry(new PaxGlobalExtendedAttributesTarEntry(
+                            global.GlobalExtendedAttributes));
+                    else
+                        finalWriter.WriteEntry(new PaxTarEntry(outputEntry));
+                }
             }
             else temporary.CopyTo(output);
         }

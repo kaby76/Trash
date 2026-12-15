@@ -34,7 +34,7 @@ namespace Trash
                 helpText = HelpText.AutoBuild(result, h =>
                 {
                     h.AdditionalNewLineAfterOption = false;
-                    h.Heading = "trcaret";
+                    h.Heading = $"trcaret {TrashVersioning.ToolVersion.For(typeof(Program))}";
                     h.Copyright = "Copyright (c) 2026 Ken Domino"; //change copyright text
                     h.AddPreOptionsText(new Command().Help());
                     return HelpText.DefaultParsingErrorsHandler(result, h);

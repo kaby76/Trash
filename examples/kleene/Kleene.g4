@@ -2,6 +2,8 @@ grammar Kleene;
 s : a ;
 a : a ';' c d e | e ;
 b : e ';' b | e ;
+tail : ',' e tail? ;
+head : head? ';' e ;
 c : 'c';
 d : 'd';
 e : INT ;

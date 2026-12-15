@@ -12,7 +12,7 @@ public class Config
     public string ToCode { get; set; }
 
     [Option("version", Required = false)]
-    public string Version { get; set; } = "5.2.0";
+    public string Version { get; set; } = TrashVersioning.ToolVersion.For(typeof(Config));
 
     [Value(0)] public IEnumerable<string> Files { get; set; }
 }

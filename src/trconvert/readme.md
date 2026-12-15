@@ -93,7 +93,7 @@ _Output_
 
 ## Current version
 
-Release 5.2.0.
+Use `--version` to display the installed version.
 
 ## License
 

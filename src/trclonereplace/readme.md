@@ -19,7 +19,7 @@ Clone, rename, and replace symbols in a grammar to optimize full stack fallbacks
 
 ## Current version
 
-Release 5.2.0.
+Use `--version` to display the installed version.
 
 ## License
 

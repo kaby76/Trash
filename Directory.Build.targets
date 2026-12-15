@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(PackAsTool)' == 'true' Or '$(MSBuildProjectName)' == 'tragl'">
+    <Compile Include="$(MSBuildThisFileDirectory)src/Versioning/ToolVersion.cs" Link="ToolVersion.cs" />
+  </ItemGroup>
+</Project>

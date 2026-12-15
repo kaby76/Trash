@@ -5,11 +5,13 @@ equivalent EBNF using the Kleene star operator, without modifying `trkleene`.
 
 ## Grammar
 
-`Kleene.g4` contains two recursive rules:
+`Kleene.g4` contains four recursive rules:
 
 ```antlr
-a : a ';' e | e ;   (directly left-recursive)
+a : a ';' c d e | e ;   (directly left-recursive)
 b : e ';' b | e ;   (directly right-recursive)
+tail : ',' e tail? ;   (optional right-recursive tail)
+head : head? ';' e ;   (optional left-recursive head)
 ```
 
 ## Transforms
@@ -26,18 +28,24 @@ Finds all directly left-recursive rules via XPath:
 ```
 
 Rewrites `a : a SUFFIX | BASE` as `a : ( BASE ) ( SUFFIX )* `.
+For a single alternative of the form `head : head? SUFFIX`, it emits
+`head : ( SUFFIX )+`. Other suffixed recursive heads are left unchanged.
 
 ### kleene-rr.xq
 
 Finds all directly right-recursive rules by checking the **last** element of
 each alternative, then rewrites `b : PREFIX b | BASE` as
 `b : ( PREFIX )* ( BASE )`.
+For a single alternative of the form `tail : PREFIX tail?`, it emits
+`tail : ( PREFIX )+`. Other suffixed recursive tails are left unchanged.
 
 ## Expected output
 
 ```antlr
-a : ( e ) ( ';' e )* ;
+a : ( e ) ( ';' c d e )* ;
 b : ( e ';' )* ( e ) ;
+tail : ( ',' e )+ ;
+head : ( ';' e )+ ;
 ```
 
 ## Running
@@ -46,12 +54,13 @@ b : ( e ';' )* ( e ) ;
 bash run-example.sh
 ```
 
+This writes `Kleene-out.g4` with both rewrites applied.
+
 Or step by step:
 
 ```sh
 dotnet trash parse Kleene.g4 \
-  | dotnet trash xquery kleene-lr.xq \
-  | dotnet trash xquery kleene-rr.xq \
-  | dotnet trash print \
-  | dotnet trash sponge -o Kleene-out.g4
+  | dotnet trash xquery -q kleene-lr.xq \
+  | dotnet trash xquery -q kleene-rr.xq \
+  | dotnet trash text --text > Kleene-out.g4
 ```

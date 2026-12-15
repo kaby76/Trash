@@ -51,7 +51,7 @@ XPaths, type _export MSYS2_ARG_CONV_EXCL="*"_, then execute your command.
 
 ## Current version
 
-Release 5.2.0.
+Use `--version` to display the installed version.
 
 ## License
 

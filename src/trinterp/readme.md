@@ -174,7 +174,7 @@ See [`examples/w3cebnf-frontend`](../../examples/w3cebnf-frontend/README.md).
 
 ## Current version
 
-Release 5.2.0.
+Use `--version` to display the installed version.
 
 ## License
 
