@@ -17,6 +17,7 @@ Runnable examples demonstrating common Trash toolchain workflows.
 | [`bison-frontend/`](bison-frontend/) | Compile Bison productions with a separate ANTLR4 lexer and parse input with AllStar |
 | [`case-insensitive-lexer/`](case-insensitive-lexer/) | Expand ASCII case-insensitive ANTLR4 lexer literals, ranges, and character sets with XQuery4 |
 | [`context-aware-lexing/`](context-aware-lexing/) | Parse a Decaf array declaration whose overlapping integer tokens require parser-directed lexical selection |
+| [`context-aware-to-modes/`](context-aware-to-modes/) | Rewrite Decaf's overlapping integer tokens to an explicit ANTLR4 lexer mode with XQuery4, then parse without context-aware lexing |
 | [`combine-custom-channels/`](combine-custom-channels/) | Combine split ANTLR4 grammars and use XQuery4 to map custom lexer channels to HIDDEN |
 | [`first/`](first/) | Compute nullable parser rules and grammar-theoretic FIRST sets with an XQuery4 fixed-point analysis |
 | [`g4x-exclusion/`](g4x-exclusion/) | Compile and run G4X lexer set difference for named rules and literals |
