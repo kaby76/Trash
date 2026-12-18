@@ -21,6 +21,11 @@ field_decl: INT ID LSQUARE INT_LITERAL RSQUARE SEMI;
 Consequently, ordinary ALL(*) interp parsing rejects `int i[10];`.
 Context-aware lexing supplies the parser's valid-lookahead set to the lazy
 lexer. At that position it prefers `INT_LITERAL`, and the input parses.
+Internally, `trparse` computes the parser ATN's reachable terminal types at
+each token request and passes that valid-lookahead set to its lazy lexer,
+following the parser-to-scanner feedback idea of [Van Wyk and Schwerdfeger
+(2007)][context-scanning], whose paper uses LR parsing rather than Trash's
+ALL(*) interpreter.
 
 ## Running
 
@@ -53,3 +58,4 @@ bash test-example.sh
 ```
 
 [question]: https://stackoverflow.com/q/61644244/4779853
+[context-scanning]: https://www-users.cse.umn.edu/~evw/pubs/vanwyk07gpce/vanwyk07gpce.pdf
