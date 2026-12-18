@@ -18,7 +18,7 @@ JAR=$(ls "$ANTLR4_DEV_DIR"/tool/target/antlr4-*-complete.jar | tail -1)
 # to manually look at the version in package.json and extract the
 # version number. We can then use this with antlr4 to generate the
 # parser and lexer.
-version=`grep antlr4 package.json | awk '{print $2}' | tr -d '"' | tr -d ',' | tr -d '\r' | tr -d '\n'`
+version=`awk -F '"' '/^[[:space:]]*"antlr4"[[:space:]]*:/ { print $4; exit }' package.json | tr -d '\r'`
 <endif>
 
 <tool_grammar_tuples:{x |

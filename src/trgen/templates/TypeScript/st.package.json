@@ -1,7 +1,7 @@
 {
   "name": "i",
   "version": "1.0.0",
-  "description": "antlr_is_dev is true when trgen uses --antlr-version dev; it is false for --antlr-version 4.13.2 (or any other value). antlr_dev_dir is the parent directory set by 'trgen --antlr-dev-dir PATH' (default: ~/.antlr4-dev).",
+  "description": "Generated TypeScript parser test application",
   "main": "Test.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

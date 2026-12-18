@@ -18,7 +18,7 @@ JAR=$(ls "$ANTLR4_DEV_DIR"/tool/target/antlr4-*-complete.jar | tail -1)
 # to manually look at the version in pubspec.yaml and extract the
 # version number. We can then use this with antlr4 to generate the
 # parser and lexer.
-version=`grep antlr4 pubspec.yaml | awk '{print $2}' | tr -d '\r' | tr -d '\n'`
+version=`awk '/^[[:space:]]*antlr4:[[:space:]]/ { print $2; exit }' pubspec.yaml | tr -d '\r'`
 <endif>
 
 <if(antlrng_tool)>

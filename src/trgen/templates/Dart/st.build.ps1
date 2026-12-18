@@ -21,7 +21,7 @@ $JAR = (Get-ChildItem "$ANTLR4_DEV_DIR/tool/target/antlr4-*-complete.jar" | Sele
 # to manually look at the version in pubspec.yaml and extract the
 # version number. We can then use this with antlr4 to generate the
 # parser and lexer.
-$version = Select-String -Path "pubspec.yaml" -Pattern "antlr4" | ForEach-Object {$_.Line.Split(" ")[3]}
+$version = (Select-String -Path "pubspec.yaml" -Pattern '^\s*antlr4:\s*(\S+)' | Select-Object -First 1).Matches.Groups[1].Value
 <endif>
 
 <if(antlrng_tool)>

@@ -21,7 +21,7 @@ $JAR = (Get-ChildItem "$ANTLR4_DEV_DIR/tool/target/antlr4-*-complete.jar" | Sele
 # to manually look at the version in package.json and extract the
 # version number. We can then use this with antlr4 to generate the
 # parser and lexer.
-$version = (Select-String -Path "package.json" -Pattern "antlr4" | ForEach-Object {$_.Line.Split(" ")[5]}) -replace '"|,|\r|\n'
+$version = (Select-String -Path "package.json" -Pattern '^\s*"antlr4"\s*:\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
 <endif>
 
 <tool_grammar_tuples:{x |
