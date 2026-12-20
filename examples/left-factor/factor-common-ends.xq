@@ -1,56 +1,76 @@
-(: Factor two simple parser alternatives that share one leading and one
-   trailing atom. If one middle is empty, the other becomes optional.
+(: Factor the first adjacent pair of simple parser alternatives in each rule.
+   The pair must share a leading atom; a common trailing atom is factored too.
 
    Example: stmt : expr '=' expr EOF | expr EOF ;
        =>   stmt : expr ( '=' expr )? EOF ;
 
-   The rule name is supplied as the first positional argument after -q.
-   Recursive rules and alternatives with actions, predicates, labels, or
-   grouped elements are deliberately left unchanged. This is a focused
-   refactoring, not a general grammar equivalence checker.
+   Every parser rule is checked; no positional argument is needed.
+   Left-recursive rules are skipped so ANTLR4's operator-precedence rewriting
+   remains intact. Right recursion is allowed. Alternatives with actions,
+   predicates, labels, or groups are skipped. Invoke the query again to
+   factor another pair in the same rule.
 :)
-declare variable $ruleName external;
-
-(: Follow parser-rule references to reject direct and indirect recursion.
-   $seen keeps a grammar with unrelated cycles from looping forever. :)
-declare function local:reaches-self($name, $current, $rules, $seen) {
-  let $refs := $rules[RULE_REF/text() = $current]/ruleBlock//ruleref/RULE_REF/text()
+(: Follow only leading rule references. A call reached after a terminal does
+   not make the current rule left recursive. :)
+declare function local:reaches-left-self($name, $frontier, $rules, $seen) {
+  let $refs := for $current in $frontier
+               return $rules[RULE_REF/text() = $current]
+                 /ruleBlock/ruleAltList/labeledAlt/alternative
+                 /element[1]/atom/ruleref/RULE_REF/text()
+  let $unseen := distinct-values(
+    for $ref in $refs
+    let $target := string($ref)
+    where not($target = $seen)
+    return $target
+  )
   return if ($refs = $name) then true()
-         else exists(
-           for $ref in $refs
-           let $next := string($ref)
-           where not($next = $seen)
-           return if (local:reaches-self($name, $next, $rules, ($seen, $next)))
-                  then $next else ()
-         )
+         else if (empty($unseen)) then false()
+         else local:reaches-left-self($name, $unseen, $rules, ($seen, $unseen))
 };
 
-for $rule in //parserRuleSpec[RULE_REF/text() = $ruleName]
+for $rule in //parserRuleSpec
 let $rules := //parserRuleSpec
 let $name := string($rule/RULE_REF/text())
-let $alts := $rule/ruleBlock/ruleAltList/labeledAlt/alternative
-let $first := $alts[1]/*[name() = 'element']
-let $second := $alts[2]/*[name() = 'element']
-let $first-middle := $first[position() > 1 and position() < last()]
-let $second-middle := $second[position() > 1 and position() < last()]
-where count($alts) = 2
-  and not(local:reaches-self($name, $name, $rules, ($name)))
-  and count($rule/ruleBlock/ruleAltList/labeledAlt/POUND) = 0
-  and count($first) >= 2
-  and count($second) >= 2
-  and count($first) = count($first[atom])
-  and count($second) = count($second[atom])
-  and normalize-space(string($first[1])) = normalize-space(string($second[1]))
-  and normalize-space(string($first[last()])) = normalize-space(string($second[last()]))
-  and (count($first-middle) > 0 or count($second-middle) > 0)
-let $prefix := normalize-space(string($first[1]))
-let $suffix := normalize-space(string($first[last()]))
-let $middle-a := string-join(for $e in $first-middle return normalize-space(string($e)), ' ')
-let $middle-b := string-join(for $e in $second-middle return normalize-space(string($e)), ' ')
-let $group := if (count($first-middle) = 0)
-              then concat('( ', $middle-b, ' )?')
-              else if (count($second-middle) = 0)
-              then concat('( ', $middle-a, ' )?')
+let $alts := $rule/ruleBlock/ruleAltList/labeledAlt
+let $candidates :=
+  for $j in 1 to (count($alts) - 1)
+  let $left := $alts[$j]
+  let $right := $alts[$j + 1]
+  let $le := $left/alternative/element
+  let $re := $right/alternative/element
+  where empty($left/POUND) and empty($right/POUND)
+    and count($le) >= 1 and count($re) >= 1
+    and count($le) = count($le[atom])
+    and count($re) = count($re[atom])
+    and normalize-space(string($le[1])) = normalize-space(string($re[1]))
+    and not(count($le) = count($re)
+      and string-join(for $e in $le return normalize-space(string($e)), ' ')
+        = string-join(for $e in $re return normalize-space(string($e)), ' '))
+  return $j
+let $i := $candidates[1]
+where if (exists($i))
+  then not(local:reaches-left-self($name, $name, $rules, ($name)))
+  else false()
+let $left := $alts[$i]
+let $right := $alts[$i + 1]
+let $le := $left/alternative/element
+let $re := $right/alternative/element
+let $shared-end := count($le) > 1 and count($re) > 1
+  and normalize-space(string($le[last()])) = normalize-space(string($re[last()]))
+let $prefix := normalize-space(string($le[1]))
+let $suffix := if ($shared-end) then normalize-space(string($le[last()])) else ''
+let $middle-a := string-join(
+  for $e in $le[position() > 1 and (not($shared-end) or position() < last())]
+  return normalize-space(string($e)), ' ')
+let $middle-b := string-join(
+  for $e in $re[position() > 1 and (not($shared-end) or position() < last())]
+  return normalize-space(string($e)), ' ')
+let $group := if ($middle-a = '') then concat('( ', $middle-b, ' )?')
+              else if ($middle-b = '') then concat('( ', $middle-a, ' )?')
               else concat('( ', $middle-a, ' | ', $middle-b, ' )')
-return replace value of node $rule/ruleBlock with
-  concat($prefix, ' ', $group, ' ', $suffix)
+let $replacement := string-join(($prefix, $group, $suffix)[. != ''], ' ')
+return (
+  replace value of node $left/alternative with $replacement,
+  delete node $right/preceding-sibling::OR[1],
+  delete node $right
+)
