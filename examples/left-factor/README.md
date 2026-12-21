@@ -21,8 +21,8 @@ predicate-related cost in ANTLR's SLL conflict check.
 
 The query operates on the ANTLR4 parse tree and checks every parser rule. It
 handles an adjacent pair of alternatives with the same first **atom**, even
-when the rule has more alternatives. It also factors a matching last atom
-when present. It makes the differing middle optional when one alternative
+when the rule has more alternatives. It factors the longest common prefix and
+then the longest nonoverlapping common suffix. It makes the differing middle optional when one alternative
 has no middle, or groups two nonempty middles as alternatives. Each invocation
 factors at most one pair per rule. It follows leading parser-rule references
 and skips left-recursive rules, including ANTLR4's operator rules such as
@@ -37,12 +37,17 @@ The query also factors simple right-recursive alternatives. Its left-recursion
 check examines leading rule references, so review grammars with nullable or
 grouped prefixes manually.
 
+In `Nest.g4`, this also changes
+`ID '(' args ')' | ID '(' args ')' '.' ID` into
+`ID '(' args ')' ( '.' ID )?`. The earlier version factored only `ID`,
+leaving the shared call syntax inside a choice.
+
 The additional small grammars exercise distinct cases:
 
 | Grammar | Rule | Expected result |
 | --- | --- | --- |
 | [`CookieBefore.g4`](grammars/CookieBefore.g4) | `avPair` | Optional `= value`, like the already factored `av_pair` in grammars-v4's `cookie` grammar. |
-| [`AbnfBefore.g4`](grammars/AbnfBefore.g4) | `rule_` | Two nonempty middles for `=` and `=/`, based on ABNF's rule forms. |
+| [`AbnfBefore.g4`](grammars/AbnfBefore.g4) | `rule_` | Shared `ID` prefix and `ID NEWLINE` suffix around the `=` and `=/` choice. |
 | [`ChoiceBefore.g4`](grammars/ChoiceBefore.g4) | `command` | Two nonempty middles selecting `STRING` or `ID`. |
 | [`MultiRules.g4`](grammars/MultiRules.g4) | `assignment`, `command`, `recursive` | One query invocation factors all three rules, including the right-recursive rule. |
 | [`HalsPrimary.g4`](grammars/HalsPrimary.g4) | `primary` | Five alternatives; the final two become `pre_primary qualifier?`. |

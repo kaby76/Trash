@@ -13,6 +13,7 @@ dotnet trash parse -t ANTLRv4 Nest.g4 \
   | dotnet trash text --text > "$scratch/nest/Nest.g4"
 
 grep -Eq ":expr \( '=' expr \)\? EOF" "$scratch/nest/Nest.g4"
+grep -Fq "ID '(' args ')' ( '.' ID )?" "$scratch/nest/Nest.g4"
 dotnet trash parse -t ANTLRv4 "$scratch/nest/Nest.g4" >/dev/null
 
 check_factored() {
@@ -40,7 +41,7 @@ check_left_recursive() {
 }
 
 check_factored CookieBefore cookie.txt "avPair :TOKEN ( '=' TOKEN )? ';'"
-check_factored AbnfBefore abnf.txt "rule_ :ID ( '=' ID | '=/' ID ) NEWLINE"
+check_factored AbnfBefore abnf.txt "rule_ :ID ( '=' | '=/' ) ID NEWLINE"
 check_factored ChoiceBefore choice.txt "command :'write' ( STRING | ID ) ';'"
 check_factored MultiRules multi.txt "assignment :ID ( '=' INT )? ';'"
 grep -Fq "command :'print' ( ID | INT ) ';'" "$scratch/cases/MultiRules.g4"
