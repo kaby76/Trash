@@ -52,6 +52,8 @@ public sealed class MachineReport
         writer.WriteLine($"CPU clock: {(Cpu.ClockMHz is double mhz ? $"{mhz:F0} MHz ({Show(Cpu.ClockKind)})" : "unknown")}");
         writer.WriteLine($"RAM total: {Bytes(Memory.TotalBytes)}");
         writer.WriteLine($"RAM available now: {Bytes(Memory.AvailableBytes)}");
+        writer.WriteLine($"Swap total: {Bytes(Memory.SwapTotalBytes)}");
+        writer.WriteLine($"Swap used now: {Bytes(Memory.SwapUsedBytes)}");
         writer.WriteLine($"Motherboard: {Show(Motherboard.Manufacturer)} {Show(Motherboard.Product)}".Trim());
         writer.WriteLine($"Motherboard version: {Show(Motherboard.Version)}");
         if (Disks.Count == 0) writer.WriteLine("Disks: unknown");
@@ -70,7 +72,7 @@ public sealed class MachineReport
         const string query = """
             $ErrorActionPreference = 'SilentlyContinue'
             $cpu = @(Get-CimInstance Win32_Processor | Select-Object Name,Manufacturer,NumberOfLogicalProcessors,NumberOfCores,MaxClockSpeed)
-            $os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,FreePhysicalMemory
+            $os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,FreePhysicalMemory,SizeStoredInPagingFiles,FreeSpaceInPagingFiles
             $computer = Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
             $board = Get-CimInstance Win32_BaseBoard | Select-Object -First 1 Manufacturer,Product,Version
             $disks = @(Get-PhysicalDisk | Select-Object FriendlyName,MediaType,BusType,Size)
@@ -103,6 +105,11 @@ public sealed class MachineReport
         report.Memory.TotalBytes = Number(Property(root, "computer"), "TotalPhysicalMemory");
         var freeKb = Number(os, "FreePhysicalMemory");
         if (freeKb is > 0) report.Memory.AvailableBytes = freeKb * 1024;
+        var pagingTotalKb = Number(os, "SizeStoredInPagingFiles");
+        var pagingFreeKb = Number(os, "FreeSpaceInPagingFiles");
+        if (pagingTotalKb is >= 0) report.Memory.SwapTotalBytes = pagingTotalKb * 1024;
+        if (pagingTotalKb is >= 0 && pagingFreeKb is >= 0 && pagingFreeKb <= pagingTotalKb)
+            report.Memory.SwapUsedBytes = (pagingTotalKb.Value - pagingFreeKb.Value) * 1024;
         var board = Property(root, "board");
         report.Motherboard.Manufacturer = String(board, "Manufacturer");
         report.Motherboard.Product = String(board, "Product");
@@ -146,6 +153,11 @@ public sealed class MachineReport
         var meminfo = File.Exists("/proc/meminfo") ? File.ReadAllText("/proc/meminfo") : "";
         if (long.TryParse(Match(meminfo, @"(?m)^MemTotal:\s*(\d+)"), out var total)) report.Memory.TotalBytes = total * 1024;
         if (long.TryParse(Match(meminfo, @"(?m)^MemAvailable:\s*(\d+)"), out var available)) report.Memory.AvailableBytes = available * 1024;
+        if (long.TryParse(Match(meminfo, @"(?m)^SwapTotal:\s*(\d+)"), out var swapTotal))
+            report.Memory.SwapTotalBytes = swapTotal * 1024;
+        if (long.TryParse(Match(meminfo, @"(?m)^SwapFree:\s*(\d+)"), out var swapFree) &&
+            report.Memory.SwapTotalBytes is long swapBytes && swapFree * 1024 <= swapBytes)
+            report.Memory.SwapUsedBytes = swapBytes - swapFree * 1024;
         report.Motherboard.Manufacturer = Read("/sys/class/dmi/id/board_vendor");
         report.Motherboard.Product = Read("/sys/class/dmi/id/board_name");
         report.Motherboard.Version = Read("/sys/class/dmi/id/board_version");
@@ -182,6 +194,9 @@ public sealed class MachineReport
             report.Cpu.ClockKind = "nominal";
         }
         if (long.TryParse(Run("sysctl", ["-n", "hw.memsize"], 5000), out var mem)) report.Memory.TotalBytes = mem;
+        var swapUsage = Run("sysctl", ["-n", "vm.swapusage"], 5000);
+        report.Memory.SwapTotalBytes = MacSwapBytes(Match(swapUsage ?? "", @"\btotal\s*=\s*([\d.]+[KMGT]?)"));
+        report.Memory.SwapUsedBytes = MacSwapBytes(Match(swapUsage ?? "", @"\bused\s*=\s*([\d.]+[KMGT]?)"));
         report.Motherboard.Product = Run("sysctl", ["-n", "hw.model"], 5000)?.Trim();
         var vm = Run("vm_stat", [], 5000);
         if (vm is not null)
@@ -224,6 +239,23 @@ public sealed class MachineReport
         if (!File.Exists("/etc/os-release")) return null;
         var line = File.ReadLines("/etc/os-release").FirstOrDefault(x => x.StartsWith("PRETTY_NAME=", StringComparison.Ordinal));
         return line is null ? null : line["PRETTY_NAME=".Length..].Trim('"');
+    }
+
+    private static long? MacSwapBytes(string? value)
+    {
+        if (value is null) return null;
+        var match = Regex.Match(value, @"^(\d+(?:\.\d+)?)([KMGT]?)$");
+        if (!match.Success || !double.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var amount))
+            return null;
+        var multiplier = match.Groups[2].Value switch
+        {
+            "K" => 1024.0,
+            "M" => 1048576.0,
+            "G" => 1073741824.0,
+            "T" => 1099511627776.0,
+            _ => 1.0
+        };
+        return (long)(amount * multiplier);
     }
 
     private static string? Read(string path)
@@ -288,6 +320,8 @@ public sealed class MemoryDetails
 {
     public long? TotalBytes { get; set; }
     public long? AvailableBytes { get; set; }
+    public long? SwapTotalBytes { get; set; }
+    public long? SwapUsedBytes { get; set; }
 }
 public sealed class MotherboardDetails
 {
