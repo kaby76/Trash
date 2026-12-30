@@ -2,6 +2,7 @@
 using Antlr4.Runtime;
 using Antlr4.Runtime.Tree;
 using Antlr4.StringTemplate;
+using Antlr4.StringTemplate.Misc;
 using AntlrJson;
 using XQuery.Engine;
 using XPathParser = XQuery.Parser.XPathParser;
@@ -1848,6 +1849,35 @@ namespace Trash
 
         private void InstantiateTemplateFile(Config config, Test test, string from, string to, string content)
         {
+            var generatedFile = to;
+            var errors = new FileTemplateErrorListener();
+            try
+            {
+                InstantiateTemplateFileCore(config, test, from, ref generatedFile, content, errors);
+            }
+            catch (Exception exception)
+            {
+                var details = errors.Messages.Count == 0
+                    ? exception.Message
+                    : string.Join(Environment.NewLine, errors.Messages);
+                throw new InvalidOperationException(
+                    $"Failed to generate '{generatedFile}' from '{from}': {details}", exception);
+            }
+        }
+
+        private sealed class FileTemplateErrorListener : ITemplateErrorListener
+        {
+            public readonly List<string> Messages = new();
+
+            public void CompiletimeError(TemplateMessage message) => Messages.Add(message.ToString());
+            public void RuntimeError(TemplateMessage message) => Messages.Add(message.ToString());
+            public void IOError(TemplateMessage message) => Messages.Add(message.ToString());
+            public void InternalError(TemplateMessage message) => Messages.Add(message.ToString());
+        }
+
+        private void InstantiateTemplateFileCore(Config config, Test test, string from, ref string to,
+            string content, FileTemplateErrorListener errors)
+        {
             var base_name = Basename(from);
             var dir_name = Dirname(from);
 
@@ -1858,35 +1888,35 @@ namespace Trash
             if (base_name.StartsWith("stg-"))
             {
                 to = Dirname(to) + "/" + Basename(to).Substring("stg-".Length);
-                TemplateGroupString tg = new TemplateGroupString(content);
+                TemplateGroupString tg = new TemplateGroupString(from, content) { Listener = errors };
                 t = tg.GetInstanceOf("start");
             }
             else if (base_name.StartsWith("stg."))
             {
                 to = Dirname(to) + "/" + Basename(to).Substring("stg.".Length);
-                TemplateGroupString tg = new TemplateGroupString(content);
+                TemplateGroupString tg = new TemplateGroupString(from, content) { Listener = errors };
                 t = tg.GetInstanceOf("start");
             }
             else if (base_name.EndsWith(".stg"))
             {
                 to = to.Substring(0, to.Length - ".stg".Length);
-                TemplateGroupString tg = new TemplateGroupString(content);
+                TemplateGroupString tg = new TemplateGroupString(from, content) { Listener = errors };
                 t = tg.GetInstanceOf("start");
             }
             else if (base_name.StartsWith("st-"))
             {
                 to = Dirname(to) + "/" + Basename(to).Substring("st-".Length);
-                t = new Template(content);
+                t = new Template(new TemplateGroup { Listener = errors }, content);
             }
             else if (base_name.StartsWith("st."))
             {
                 to = Dirname(to) + "/" + Basename(to).Substring("st.".Length);
-                t = new Template(content);
+                t = new Template(new TemplateGroup { Listener = errors }, content);
             }
             else if (base_name.EndsWith(".st"))
             {
                 to = to.Substring(0, to.Length - ".st".Length);
-                t = new Template(content);
+                t = new Template(new TemplateGroup { Listener = errors }, content);
             }
             else
             {
@@ -1901,6 +1931,9 @@ namespace Trash
                     ? content.Replace("\r\n", "\n") : content);
                 return;
             }
+
+            if (t == null)
+                throw new InvalidOperationException("StringTemplate group has no 'start' template.");
 
             System.Console.Error.WriteLine("Rendering template file from "
                                            + from
@@ -2051,6 +2084,8 @@ namespace Trash
             t.Add("antlr_dev_dir", config.antlr_dev_dir.Replace("\\", "/"));
             t.Add("version", Command.version);
             var o = t.Render();
+            if (errors.Messages.Count != 0)
+                throw new InvalidOperationException(string.Join(Environment.NewLine, errors.Messages));
             File.WriteAllText(to, to.EndsWith(".sh", StringComparison.OrdinalIgnoreCase)
                 ? o.Replace("\r\n", "\n") : o);
         }

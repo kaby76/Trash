@@ -2,6 +2,8 @@
 set -x
 rm -rf `find . -name 'Generated-*' -type d`
 failures=()
+repo_root=$(cd ../.. && pwd)
+clean_test="$repo_root/tests/grammars-v4/test-clean.sh"
 
 record_failure() {
 	local label=$1
@@ -16,7 +18,7 @@ do
 	pushd "$dirname" || exit 1
 	for target in Antlr4ng Cpp CSharp Dart Go Java JavaScript TypeScript
 	do
-		if dotnet trash gen -t "$target"
+		if dotnet trash gen -t "$target" --template-sources-directory "$repo_root/src/trgen/templates"
 		then
 			:
 		else
@@ -41,6 +43,16 @@ do
 				fi
 			else
 				record_failure "${dirname#./}/$target:make-test" "$?"
+			fi
+			# acme.g4 is combined; verify both generated clean scripts against its actual outputs.
+			if [[ "${dirname#./}" == acme && "$target" != Cpp ]]
+			then
+				if bash "$clean_test" acme
+				then
+					:
+				else
+					record_failure "acme/$target:clean" "$?"
+				fi
 			fi
 		else
 			record_failure "${dirname#./}/$target:make" "$?"

@@ -119,15 +119,6 @@ jobs:
       run: |
         make build
         make install
-    - name: Install Antlr-ng
-      shell: bash
-      run: |
-        cd $HOME
-        git clone https://github.com/mike-lischke/antlr-ng.git
-        cd antlr-ng
-        git checkout 27676950c547854a62c826345b22b57b8b8c8a98
-        npm i
-        npm run build
     - name: Interpreter and grammar frontend regression tests
       timeout-minutes: 15
       run: dotnet test tests/AllStarParserTests/AllStarParserTests.csproj -c Release --filter 'Category!=Performance' --blame-hang-timeout 5m
